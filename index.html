@@ -46,7 +46,9 @@
   button .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-right: 8px; vertical-align: 1px; }
   button .dot.live { background: #1ed760; }
 
-  #now { left: 24px; bottom: 22px; max-width: min(360px, 44vw); }
+  /* text blocks carry their own dark backing, so they read over a light counter too */
+  #now { left: 24px; bottom: 22px; max-width: min(360px, 44vw); background: rgba(13, 18, 17, 0.6); border: 1px solid var(--faint); border-radius: 14px; padding: 14px 18px 12px;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
   #now .k { color: var(--dim); text-transform: uppercase; font-size: 10px; letter-spacing: 0.16em; }
   #now .t { font-family: var(--serif); font-size: 34px; line-height: 1.02; letter-spacing: 0; margin: 6px 0 4px; }
   #now .a { color: var(--dim); text-transform: uppercase; letter-spacing: 0.12em; }
@@ -62,10 +64,21 @@
     letter-spacing: 0.12em; background: rgba(13, 18, 17, 0.5); }
   #steps li.on { color: #160a04; background: var(--cream); border-color: var(--cream); }
   #steps li.done { color: var(--cream); }
+  a.btn { display: inline-block; text-decoration: none; }
+  a.btn[hidden], #sourceBtn[hidden] { display: none; }
+  #barBtn { background: #1ed760; border-color: #1ed760; color: #06140b; font-weight: 500; }
+  #design { top: 84px; left: 24px; display: grid; grid-template-columns: auto auto; gap: 8px 10px; align-items: center; padding: 14px;
+    background: rgba(16, 22, 20, 0.92); border: 1px solid var(--faint); border-radius: 12px; text-transform: uppercase; font-size: 10px; letter-spacing: 0.12em; }
+  #design[hidden] { display: none; }
+  #design input[type=color] { width: 44px; height: 26px; padding: 0; border: 1px solid var(--faint); border-radius: 6px; background: none; }
+  #design select { font: inherit; color: var(--cream); background: #0a0e0d; border: 1px solid var(--faint); border-radius: 6px; padding: 5px; }
+  #design button, #design code { grid-column: 1 / -1; }
+  #design code { text-transform: none; letter-spacing: 0; font-size: 10px; color: var(--dim); max-width: 220px; word-break: break-all; }
   #hand { display: flex; gap: 8px; justify-content: center; margin: 0 0 10px; }
   #hand[hidden], #steps[hidden] { display: none; }
   #loungeBtn[aria-pressed="true"] { background: #ffb36b; border-color: #ffb36b; color: #160a04; }
-  #hint { font-family: var(--serif); font-size: 21px; letter-spacing: 0; text-shadow: 0 1px 12px rgba(0,0,0,0.8); min-height: 26px; }
+  #hint { font-family: var(--serif); font-size: 21px; letter-spacing: 0; min-height: 26px; display: inline-block; padding: 3px 16px 5px; border-radius: 999px; background: rgba(13, 18, 17, 0.6); }
+  #hint:empty { background: none; }
 
   #view { right: 20px; bottom: 22px; }
 
@@ -120,15 +133,24 @@
 <canvas id="gl" tabindex="0" aria-label="A wall of records and a turntable. Pick a record, place it on the platter, start the motor and drop the needle."></canvas>
 
 <div id="brand" class="hud">
-  <h1>Needle Drop</h1>
-  <p>A playlist you play by hand</p>
+  <h1 id="brandTitle">Needle Drop</h1>
+  <p id="brandSub">A playlist you play by hand</p>
 </div>
 
 <div id="top" class="hud">
   <button id="loungeBtn" aria-pressed="false" title="Raise the deck lamp and dim the room">Lounge</button>
+  <a id="barBtn" class="btn" target="_blank" rel="noopener" hidden>Open Your Spotify Listening Bar</a>
   <button id="sourceBtn" aria-expanded="false" aria-controls="panel"><span class="dot" id="sourceDot"></span><span id="sourceName">Demo crate</span></button>
 </div>
 
+<div id="design" class="hud" hidden>
+  <label for="dDeck">Turntable</label><input type="color" id="dDeck">
+  <label for="dVinyl">Vinyl</label><input type="color" id="dVinyl">
+  <label for="dCounter">Counter</label>
+  <select id="dCounter"><option value="walnut">Walnut</option><option value="oak">Oak</option><option value="marble">Marble</option><option value="concrete">Concrete</option></select>
+  <button id="dCopy">Copy settings</button>
+  <code id="dOut"></code>
+</div>
 <div id="peek" class="hud" aria-hidden="true"></div>
 <div id="toast" class="hud" role="status"></div>
 
