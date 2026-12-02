@@ -123,8 +123,11 @@
     #steps li { padding: 4px 8px; font-size: 9px; }
     #hint { font-size: 18px; }
     #view { right: auto; left: 16px; top: 50px; bottom: auto; }
+    /* showcase: the title gets its own row, the wider button row sits under it */
+    body.showcase #top { top: 48px; left: 16px; right: auto; }
+    body.showcase #view { top: 88px; }
     #view button { padding: 7px 12px; }
-    #panel { top: 56px; right: 12px; width: calc(100vw - 24px); }
+    #panel { top: 92px; right: 12px; width: calc(100vw - 24px); }
     #peek { display: none; }
   }
 </style>
@@ -146,8 +149,9 @@
 <div id="design" class="hud" hidden>
   <label for="dDeck">Turntable</label><input type="color" id="dDeck">
   <label for="dVinyl">Vinyl</label><input type="color" id="dVinyl">
+  <label for="dClear">Translucent</label><input type="checkbox" id="dClear">
   <label for="dCounter">Counter</label>
-  <select id="dCounter"><option value="walnut">Walnut</option><option value="oak">Oak</option><option value="marble">Marble</option><option value="concrete">Concrete</option></select>
+  <select id="dCounter"><option value="walnut">Walnut</option><option value="oak">Oak</option><option value="marble">Marble</option><option value="blackmarble">Black marble</option><option value="concrete">Concrete</option></select>
   <button id="dCopy">Copy settings</button>
   <code id="dOut"></code>
 </div>

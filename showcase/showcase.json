@@ -1,7 +1,66 @@
 {
-  "title": "Artist Name",
+  "title": "BOOMTROPICS",
   "subtitle": "Records you play by hand",
   "spotifyBarUrl": "https://jza917.github.io/needle-drop/",
-  "theme": { "deck": "#1b1c1f", "vinyl": "#070707", "counter": "walnut" },
-  "tracks": []
+  "theme": {
+    "deck": "#dcdfd5",
+    "vinyl": "#ff5a0a",
+    "translucent": true,
+    "counter": "blackmarble"
+  },
+  "tracks": [
+    {
+      "title": "BOOMbahton",
+      "artist": "BOOMTROPICS",
+      "audio": "media/boombahton.mp3",
+      "cover": "media/boombahton.png",
+      "length": 2792
+    },
+    {
+      "title": "Closer To Jamrock",
+      "artist": "Clairo",
+      "album": "BOOMTROPICS Dose",
+      "audio": "media/closer-to-jamrock.mp3",
+      "cover": "media/closer-to-jamrock.png",
+      "length": 202
+    },
+    {
+      "title": "DynamiteNBass",
+      "artist": "BOOMTROPICS",
+      "audio": "media/dynamite-n-bass.mp3",
+      "cover": "media/dynamite-n-bass.jpg",
+      "length": 2048
+    },
+    {
+      "title": "One Nissan Altima",
+      "artist": "Doechii",
+      "album": "BOOMTROPICS Dose",
+      "audio": "media/one-nissan-altima.mp3",
+      "cover": "media/one-nissan-altima.png",
+      "length": 142
+    },
+    {
+      "title": "Tech Support",
+      "artist": "BOOMTROPICS",
+      "audio": "media/tech-support.mp3",
+      "cover": "media/tech-support.jpg",
+      "length": 2345
+    },
+    {
+      "title": "Tried by Big Dawgs",
+      "artist": "Hanumankind",
+      "album": "BOOMTROPICS Dose",
+      "audio": "media/tried-by-big-dawgs.mp3",
+      "cover": "media/tried-by-big-dawgs.png",
+      "length": 171
+    },
+    {
+      "title": "What Happened To That Boom Boom",
+      "artist": "Die Antwoord",
+      "album": "BOOMTROPICS Dose",
+      "audio": "media/what-happened-to-that-boom-boom.mp3",
+      "cover": "media/what-happened-to-that-boom-boom.png",
+      "length": 250
+    }
+  ]
 }
