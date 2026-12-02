@@ -3,10 +3,11 @@
   "subtitle": "Records you play by hand",
   "spotifyBarUrl": "https://jza917.github.io/needle-drop/",
   "theme": {
-    "deck": "#dcdfd5",
+    "deck": "#a4a79d",
     "vinyl": "#ff5a0a",
     "translucent": true,
-    "counter": "blackmarble"
+    "counter": "blackmarble",
+    "mat": "#2f3033"
   },
   "tracks": [
     {
