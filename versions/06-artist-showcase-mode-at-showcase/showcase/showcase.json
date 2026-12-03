@@ -1,0 +1,11 @@
+{
+  "title": "Artist Name",
+  "subtitle": "Records you play by hand",
+  "spotifyBarUrl": "https://jza917.github.io/needle-drop/",
+  "theme": {
+    "deck": "#1b1c1f",
+    "vinyl": "#070707",
+    "counter": "walnut"
+  },
+  "tracks": []
+}
