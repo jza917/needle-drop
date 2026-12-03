@@ -102,5 +102,13 @@
   "when": "2026-12-02T16:17:25-08:00",
   "build": "d9d43c0",
   "showcase": true
+ },
+ {
+  "n": 14,
+  "id": "14-booth-room-back-lit-record-display-speakers-on-s",
+  "title": "Booth room: back-lit record display, speakers on stands, mixer with level meters",
+  "when": "2026-12-02T17:19:35-08:00",
+  "build": "",
+  "showcase": true
  }
 ]
