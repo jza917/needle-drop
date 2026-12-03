@@ -107,6 +107,14 @@
   #panel input { width: 100%; font: inherit; color: var(--cream); background: #0a0e0d; border: 1px solid var(--faint); border-radius: 8px; padding: 10px; margin-bottom: 10px; }
   #panel .row { display: flex; gap: 8px; flex-wrap: wrap; }
   #panel .warn { color: #ffb38f; }
+  #panel ul.need { list-style: none; margin: 0 0 12px; padding: 0; color: var(--dim); }
+  #panel ul.need li { position: relative; padding-left: 18px; margin-bottom: 8px; }
+  #panel ul.need li::before { content: ''; position: absolute; left: 2px; top: 0.5em; width: 7px; height: 7px; border-radius: 50%; background: #1ed760; }
+  #panel ul.need b { color: var(--cream); font-weight: 500; }
+  #panel .fine { font-size: 11px; }
+  #panel details { margin-top: 14px; border-top: 1px solid var(--faint); padding-top: 10px; }
+  #panel summary { cursor: pointer; color: var(--dim); text-transform: uppercase; letter-spacing: 0.14em; font-size: 10px; margin-bottom: 10px; }
+  #panel #gate[hidden] + details { margin-top: 0; border-top: 0; padding-top: 0; }
   #lists { display: grid; gap: 6px; margin: 4px 0 14px; }
   #lists button { border-radius: 10px; text-align: left; text-transform: none; letter-spacing: 0.02em; font-size: 12px; display: flex; justify-content: space-between; gap: 12px; }
   #lists button span { color: var(--dim); white-space: nowrap; }
@@ -161,24 +169,43 @@
 
 <div id="panel" class="hud" role="dialog" aria-label="Music source">
   <div id="panelSetup">
-    <h2>Play your own playlists</h2>
+    <h2>Open your Spotify listening bar</h2>
     <p id="framedNote" class="warn" hidden>Spotify sign-in cannot run inside this preview. Serve the standalone file from <b>http://127.0.0.1</b> (or your own https address) and this panel becomes live. The steps below are what it will ask for.</p>
-    <ol>
-      <li>Create an app at <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a> and tick <b>Web API</b> and <b>Web Playback SDK</b>.</li>
-      <li>Add this exact Redirect URI to the app: <code id="redirect"></code></li>
-      <li>Paste the app's Client ID below. Listening needs Spotify Premium.</li>
-    </ol>
-    <p id="hostNote" class="warn" hidden>Spotify rejects "localhost". Open this page as http://127.0.0.1 instead.</p>
-    <label for="clientId">Client ID</label>
-    <input id="clientId" autocomplete="off" spellcheck="false" placeholder="32 characters from the Spotify dashboard">
-    <div class="row">
-      <button id="connectBtn" class="solid">Connect Spotify</button>
-      <button id="copyBtn">Copy redirect URI</button>
+    <div id="gate" hidden>
+      <p>Your playlists become records on the wall. This is a private test, so check these four things first.</p>
+      <ul class="need">
+        <li><b>Spotify Premium.</b> Free and mobile-only plans can sign in, but the records will not play.</li>
+        <li><b>A seat on the tester list.</b> Spotify limits a test app to five people. Send the email on your Spotify account to whoever invited you, and connect once they say you are in.</li>
+        <li><b>A desktop browser.</b> Chrome, Edge, Firefox or Safari. Phones are less reliable.</li>
+        <li><b>Playlists you made.</b> Only playlists you own or collaborate on can be opened.</li>
+      </ul>
+      <p class="fine">Spotify will ask to play music in this tab and to read your playlists and account details. Sign-in is kept in this browser only.</p>
+      <p id="gateNote" class="warn" role="alert" hidden></p>
+      <div class="row">
+        <button id="gateConnect" class="solid">Connect Spotify</button>
+        <button id="gateDemo">Use the demo crate</button>
+      </div>
     </div>
+    <details id="ownApp">
+      <summary>Use your own Spotify app</summary>
+      <ol>
+        <li>Create an app at <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a> and tick <b>Web API</b> and <b>Web Playback SDK</b>. Your account needs Spotify Premium.</li>
+        <li>Add this exact Redirect URI to the app: <code id="redirect"></code></li>
+        <li>Paste the app's Client ID below.</li>
+      </ol>
+      <p id="hostNote" class="warn" hidden>Spotify rejects "localhost". Open this page as http://127.0.0.1 instead.</p>
+      <label for="clientId">Client ID</label>
+      <input id="clientId" autocomplete="off" spellcheck="false" placeholder="32 characters from the Spotify dashboard">
+      <div class="row">
+        <button id="connectBtn" class="solid">Connect Spotify</button>
+        <button id="copyBtn">Copy redirect URI</button>
+      </div>
+    </details>
   </div>
   <div id="panelLists" hidden>
     <h2>Your playlists</h2>
     <p>Each track becomes a record. Only playlists you own or collaborate on can be opened.</p>
+    <p id="listsNote" class="warn" role="alert" hidden></p>
     <div id="lists"></div>
     <div class="row">
       <button id="demoBtn">Use the demo crate</button>
@@ -209,6 +236,6 @@
 
 <div id="view" class="hud"><button id="viewBtn">To the turntable</button></div>
 
-<script src="game.js?v=1f991cd71f"></script>
+<script src="game.js?v=750369824e"></script>
 </body>
 </html>
