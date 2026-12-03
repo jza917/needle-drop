@@ -20,6 +20,23 @@ export class Fx {
       this.out = ctx.createGain();
       this.out.gain.value = 0.9;
       this.out.connect(ctx.destination);
+      // level taps for the mixer meters and the speaker cones: left, right, and the low end on its own
+      this.meterIn = ctx.createGain();
+      this.meterIn.channelCount = 2;
+      this.meterIn.channelCountMode = 'explicit';
+      this.meterIn.channelInterpretation = 'speakers';
+      const split = ctx.createChannelSplitter(2), low = ctx.createBiquadFilter();
+      low.type = 'lowpass';
+      low.frequency.value = 140;
+      const an = () => { const a = ctx.createAnalyser(); a.fftSize = 1024; a.smoothingTimeConstant = 0; return a; };
+      this.anL = an(); this.anR = an(); this.anB = an();
+      this.meterIn.connect(split);
+      split.connect(this.anL, 0);
+      split.connect(this.anR, 1);
+      this.meterIn.connect(low);
+      low.connect(this.anB);
+      this.out.connect(this.meterIn);
+      this._buf = new Float32Array(1024);
       this.musicBus = ctx.createBiquadFilter();
       this.musicBus.type = 'lowpass';
       this.musicBus.frequency.value = 9500;
@@ -29,6 +46,18 @@ export class Fx {
     }
     if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
     return this.ctx;
+  }
+
+  // Current loudness, or null when no audio graph is running. l and r are about 0..1, bass about 0..1.
+  levels() {
+    if (!this.ctx || this.ctx.state !== 'running' || !this.anL) return null;
+    const rms = (a) => {
+      a.getFloatTimeDomainData(this._buf);
+      let s = 0;
+      for (let i = 0; i < this._buf.length; i++) s += this._buf[i] * this._buf[i];
+      return Math.sqrt(s / this._buf.length);
+    };
+    return { l: Math.min(1.4, rms(this.anL) * 3.2), r: Math.min(1.4, rms(this.anR) * 3.2), bass: Math.min(1.2, rms(this.anB) * 4.2) };
   }
 
   _noiseBuffer(sec) {
@@ -366,7 +395,8 @@ export class MockEngine {
 
 // Plays an artist's own audio file. Same contract as MockEngine; the platter speed bends the pitch.
 export class FileEngine {
-  constructor() {
+  constructor(fx = null) {
+    this.fx = fx;
     this.name = 'file';
     this.el = null;
     this.rec = null;
@@ -378,10 +408,25 @@ export class FileEngine {
   }
 
   get ready() { return this._ready; }
+  get tapped() { return !!(this.el && this.el._tap); }
+
+  // Route the file through the audio graph so the meters and cones can follow it. Same-origin files only:
+  // a cross-origin file would come through silent. Left alone until the graph is running, so sound never depends on it.
+  _tap() {
+    const el = this.el, fx = this.fx;
+    if (!el || el._tap !== undefined || !fx || !fx.ctx || fx.ctx.state !== 'running' || !fx.meterIn) return;
+    try {
+      if (new URL(el.src, location.href).origin !== location.origin) { el._tap = null; return; }
+      const src = fx.ctx.createMediaElementSource(el);
+      src.connect(fx.ctx.destination);
+      src.connect(fx.meterIn);
+      el._tap = src;
+    } catch (e) { el._tap = null; }
+  }
 
   prepare(rec) {
     this.halt();
-    if (this.el) { this.el.removeAttribute('src'); this.el.load(); }
+    if (this.el) { if (this.el._tap) { try { this.el._tap.disconnect(); } catch (e) { /* already gone */ } } this.el.removeAttribute('src'); this.el.load(); }
     const el = new Audio();
     el.preload = 'auto';
     for (const k of ['preservesPitch', 'mozPreservesPitch', 'webkitPreservesPitch']) if (k in el) el[k] = false;
@@ -413,6 +458,7 @@ export class FileEngine {
       const rate = Math.max(0.0625, Math.min(4, speed));
       if (Math.abs(el.playbackRate - rate) > 0.01) el.playbackRate = rate;
       el.volume = Math.min(1, speed * 1.2) * 0.9;
+      this._tap();
       if (el.paused) el.play().catch((e) => { this.error = 'The browser blocked audio: ' + e.message; });
       this.pos = el.currentTime;
       if (el.ended || (this.dur > 0 && this.pos >= this.dur - 0.05)) { this.ended = true; el.pause(); }

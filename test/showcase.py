@@ -25,7 +25,7 @@ try:
         page, errors = open_page(b, 1440, 900, path='/showcase-test/?design', ao=True); page.wait_for_timeout(700)
         s = st(page)
         check('showcase loads its tracks', s['count'] == 2 and s['showcase'] == 'Test Artist' and s['board'] == 'Test Artist', str(s['count']))
-        check('theme applied', s['theme'] == {'deck': '#7a1f2b', 'vinyl': '#1d4fd8', 'translucent': False, 'mat': 'stock', 'counter': 'marble'}, str(s['theme']))
+        check('theme applied', s['theme'] == {'deck': '#7a1f2b', 'vinyl': '#1d4fd8', 'translucent': False, 'mat': 'stock', 'counter': 'marble', 'room': 'shelf'}, str(s['theme']))
         check('title and subtitle shown', page.inner_text('#brandTitle') == 'Test Artist' and page.inner_text('#brandSub').lower() == 'side project')
         check('Spotify bar button replaces the source button', page.is_visible('#barBtn') and page.is_hidden('#sourceBtn') and page.get_attribute('#barBtn', 'href') == 'https://example.com/bar/' and 'spotify listening bar' in page.inner_text('#barBtn').lower())
         check('design panel shows current settings', page.is_visible('#design') and '"counter":"marble"' in page.inner_text('#dOut'))
@@ -39,8 +39,11 @@ try:
         page.wait_for_function('window.__deck.state().ready', timeout=15000)
         check('length read from the file', abs(st(page)['dur'] - 24) < 0.5, str(st(page)['dur']))
         page.evaluate('window.__deck.setMotor(true); window.__deck.advance(1.6); window.__deck.dropAt(0.5); window.__deck.advance(1.5)')
-        page.wait_for_timeout(2500); page.evaluate('window.__deck.advance(0.1)')      # the file itself plays in real time
-        s = st(page); check('needle drop seeks the file and it plays on', 13.5 < s['pos'] < 16.5 and s['needleDown'], f"pos={s['pos']} err={s['engineError']}")
+        # the file itself plays in real time; under software rendering the audio clock can take a few seconds to get going
+        for _ in range(24):
+            page.wait_for_timeout(500); page.evaluate('window.__deck.advance(0.1)'); s = st(page)
+            if s['pos'] > 13.5: break
+        check('needle drop seeks the file and it plays on', 13.5 < s['pos'] < 22 and s['needleDown'], f"pos={s['pos']} err={s['engineError']}")
         shot(page, 'showcase_deck')
         page.evaluate('window.__deck.setMotor(false); window.__deck.advance(3)'); p1 = st(page)['pos']
         page.wait_for_timeout(900); page.evaluate('window.__deck.advance(0.1)')

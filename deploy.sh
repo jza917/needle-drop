@@ -22,10 +22,8 @@ git -C "$SITE" -c push.negotiate=true push -q origin gh-pages
 echo "site: $(git -C "$SITE" log --oneline | head -1)   snapshot: versions/$ID/"
 
 git add -A
-git commit -q -m "$TITLE$TRAILER" || echo "source unchanged"
-git tag -f "v${ID%%-*}" >/dev/null
+git commit -q -m "${ID%%-*}: $TITLE$TRAILER" || echo "source unchanged"
 git push -q origin HEAD:source
-git push -q -f origin "v${ID%%-*}"
-echo "source: $(git log --oneline | head -1)   tag: v${ID%%-*}"
+echo "source: $(git log --oneline | head -1)"
 
 env -u NEEDLE_CLIENT_ID ./build.sh >/dev/null     # leave dist as the public build the tests and the artifact use

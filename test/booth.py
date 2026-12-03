@@ -1,0 +1,56 @@
+# The booth room: speakers and meters follow the music, the view sits back while a record plays on a wide screen,
+# and the shelf room is untouched.
+import sys; sys.path.insert(0, __file__.rsplit('/',1)[0])
+from common import *
+import rangeserver
+ok = True
+def check(name, cond, extra=''):
+    global ok
+    print(('PASS ' if cond else 'FAIL ') + name, extra); ok = ok and bool(cond)
+srv = rangeserver.start(os.path.join(ROOT, 'dist'), PORT)
+def fresh(b, w, h, path):
+    for c in b.contexts: c.close()
+    page, errors = open_page(b, w, h, path=path); page.wait_for_timeout(800)
+    return page, errors
+try:
+    with sync_playwright() as pw:
+        b = launch(pw, proxy=False)
+        # 16:9: the showcase is in the booth room
+        page, errors = fresh(b, 1600, 900, '/showcase/')
+        s = st(page)
+        check('showcase uses the booth room', s['theme']['room'] == 'booth' and s['count'] == 7)
+        check('quiet before a record plays', s['levels']['l'] == 0 and s['levels']['bass'] == 0 and s['listen'] == 0, str(s['levels']))
+        page.mouse.click(800, 120)                      # a real press, as a visitor would make, starts the audio graph
+        page.evaluate('window.__deck.manual(true); window.__deck.pick(1); window.__deck.advance(7); window.__deck.place(); window.__deck.advance(1.8)')
+        page.wait_for_function('window.__deck.state().ready', timeout=20000)
+        page.evaluate('window.__deck.setMotor(true); window.__deck.advance(1.6); window.__deck.dropAt(0.5); window.__deck.advance(1.5)')
+        page.wait_for_timeout(2500); page.evaluate('window.__deck.advance(0.3)'); a = st(page)
+        page.wait_for_timeout(700); page.evaluate('window.__deck.advance(0.3)'); c = st(page)
+        check('file runs through the audio graph and still plays', a['tapped'] and a['levels']['real'] and 0.4 < c['pos'] - a['pos'] < 2.5 and not c['engineError'], f"tapped={a['tapped']} pos {a['pos']}->{c['pos']} err={c['engineError']}")
+        check('meters and cones follow the music', a['levels']['l'] > 0.05 and a['levels']['r'] > 0.05 and (a['levels']['bass'] > 0.02 or c['levels']['bass'] > 0.02), str(a['levels']) + str(c['levels']))
+        page.evaluate('window.__deck.advance(6)'); s = st(page)
+        check('view sits back while the record plays', s['listen'] > 0.95 and s['focus'] > 0.9, str(s['listen']))
+        shot(page, 'booth_listen')
+        page.mouse.move(800, 500); page.mouse.down(); page.mouse.up(); page.evaluate('window.__deck.advance(1.0)'); s = st(page)
+        check('a press brings the view back in', s['listen'] < 0.1, str(s['listen']))
+        page.evaluate('window.__deck.lift(); window.__deck.setMotor(false); window.__deck.advance(4)'); page.wait_for_timeout(300); page.evaluate('window.__deck.advance(1.5)'); s = st(page)
+        check('needle up: meters fall silent, view stays close', s['levels']['l'] < 0.03 and s['listen'] < 0.05, str(s['levels']))
+        check('no errors in the booth', not errors and not st(page)['errors'], str(errors + st(page)['errors']))
+        # 4:3: same room, no sit-back view
+        page, errors = fresh(b, 1024, 768, '/showcase/')
+        page.evaluate('window.__deck.manual(true); window.__deck.pick(1); window.__deck.advance(7); window.__deck.place(); window.__deck.advance(1.8)')
+        page.wait_for_function('window.__deck.state().ready', timeout=20000)
+        page.evaluate('window.__deck.setMotor(true); window.__deck.advance(1.6); window.__deck.dropAt(0.5); window.__deck.advance(8)'); s = st(page)
+        check('narrower window keeps the close view', s['listen'] == 0 and s['needleDown'], str(s['listen']))
+        # the Spotify bar keeps the shelf room, and the design panel can switch rooms
+        page, errors = fresh(b, 1280, 800, '/')
+        check('listening bar keeps the shelf room', st(page)['theme']['room'] == 'shelf')
+        page, errors = fresh(b, 1280, 800, '/showcase/?design')
+        page.select_option('#dRoom', 'shelf'); page.wait_for_timeout(300)
+        check('design panel switches rooms', st(page)['theme']['room'] == 'shelf' and '"room":"shelf"' in page.inner_text('#dOut') and not errors, str(errors))
+        page.select_option('#dRoom', 'booth'); page.wait_for_timeout(300)
+        check('and back', st(page)['theme']['room'] == 'booth' and not st(page)['errors'])
+        b.close()
+finally:
+    srv.shutdown()
+print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)

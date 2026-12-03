@@ -12,6 +12,7 @@ import {
   coverTexture, fallbackCover, backCoverTexture, counterTexture, averageColor, PALETTES,
 } from './textures.js';
 import { Fx, MockEngine, FileEngine } from './audio.js';
+import { createBooth, BOOTH } from './booth.js';
 import * as sp from './spotify.js';
 import { DiscordSDK } from '@discord/embedded-app-sdk';
 
@@ -249,7 +250,7 @@ consoleTop.castShadow = false;
 scene.add(consoleTop);
 
 const ledges = [];
-for (let i = 0; i < 4; i++) {   // a tall phone screen shows four rows
+for (let i = 0; i < 5; i++) {   // a tall phone screen shows four rows; the booth display adds a top rail
   const l = box(120, 0.09, 0.62, mWood);
   l.position.set(0, 0, WALL_Z + 0.31);
   scene.add(l);
@@ -260,6 +261,11 @@ for (let i = 0; i < 4; i++) {   // a tall phone screen shows four rows
 const shelfGroup = new THREE.Group();
 scene.add(shelfGroup);
 const sleeveGeo = new THREE.BoxGeometry(S, S, 0.05);
+// the listening-bar room (theme.room = 'booth'): back-lit display, booth block, speakers on stands, mixer
+const booth = createBooth({ WALL_Z, PITCH, ROW_H, S, LEAN, mConsole, mixerAt: { x: 5.85, z: 1.5 }, glow: 1.55, spill: 0.18 });
+booth.room.visible = booth.grid.visible = false;
+scene.add(booth.room);
+shelfGroup.add(booth.grid);
 let sleeves = [];   // { rec, mesh, mat, hov, slot:{pos,quat} }
 let records = [];
 let mode = 'demo';
@@ -346,7 +352,7 @@ scene.add(handLight, handLight.target);
 // The deck is modelled in Blender (blender/build_deck.py) at real scale in metres. Each named node has its
 // origin on its pivot, so it drops straight into the matching rig group here at ten times scale.
 // ---- showcase theme: deck colour, vinyl colour, counter material ----
-const theme = { deck: '#1b1c1f', vinyl: '#070707', translucent: false, mat: 'stock', counter: 'walnut' };
+const theme = { deck: '#1b1c1f', vinyl: '#070707', translucent: false, mat: 'stock', counter: 'walnut', room: 'shelf' };
 let plateMat = null, baseMat = null, feltMat = null, feltStock = null;
 const _deckCol = new THREE.Color();
 // Dark colours read as painted metal. Light colours read as moulded plastic: no metal, a base close to the top.
@@ -414,8 +420,38 @@ function applyTheme(t) {
     mVinylSide.color.set(theme.vinyl).multiplyScalar(0.8);
   }
   paintVinyl();
+  theme.room = theme.room === 'booth' ? 'booth' : 'shelf';
+  if (theme.room !== before.room || !applyTheme.done) setRoom();
   applyTheme.done = true;
   paintDeck();
+}
+// What the meters and cones follow. Real loudness when the sound runs through the page's own audio graph
+// (demo records, and showcase files once tapped). Spotify's player gives the page no audio, so there it is a stand-in pulse.
+let boothT = 0, simPhase = 0;
+const lvOut = { l: 0, r: 0, bass: 0, real: false };
+function readLevels(dt) {
+  const playing = engine.name === 'spotify' ? !!engine.playing : (needleDown && speed > 0.3 && engine.ready && !engine.ended);
+  const real = (engine === mock || (engine === fileEngine && fileEngine.tapped)) ? fx.levels() : null;
+  if (real) { lvOut.l = real.l; lvOut.r = real.r; lvOut.bass = real.bass; lvOut.real = true; return lvOut; }
+  lvOut.real = false;
+  if (!playing) { lvOut.l = lvOut.r = lvOut.bass = 0; return lvOut; }
+  simPhase += dt * 2.05 * Math.max(0.2, speed);
+  const kick = Math.exp(-(simPhase % 1) * 7), hat = Math.exp(-((simPhase * 2 + 0.5) % 1) * 9) * 0.3, k = Math.min(1, speed);
+  lvOut.bass = kick * 0.95 * k;
+  lvOut.l = (0.3 + 0.32 * kick + hat * 0.25 + Math.random() * 0.06) * k;
+  lvOut.r = (0.3 + 0.32 * kick + hat * 0.25 + Math.random() * 0.06) * k;
+  return lvOut;
+}
+// Room: the wood shelves on a green wall, or the listening-bar booth.
+const ROOM_LIGHT = { shelf: { key: 1, hemi: 1, fill: 1, env: 1 }, booth: { key: 0.62, hemi: 0.42, fill: 0.45, env: 0.8 } };
+function setRoom() {
+  const on = theme.room === 'booth';
+  booth.room.visible = booth.grid.visible = on;
+  consoleTop.visible = !on;
+  wall.material = on ? booth.wallMat : mWall;
+  for (const l of ledges) l.material = on ? booth.frameMat : mWood;
+  scene.background.set(on ? 0x090807 : 0x0b0f0e);
+  if (L) computeLayout();
 }
 
 let glowMat = null, startCap = null, modelReady = false;
@@ -524,13 +560,15 @@ const Q_X90 = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2);
 // ---------- state ----------
 const fx = new Fx();
 const mock = new MockEngine(fx);
-const fileEngine = new FileEngine();
+const fileEngine = new FileEngine(fx);
 let showcase = null;          // the artist showcase settings, when this page is one
 let spEngine = null;
 let engine = mock;
 
 let L = null;                 // layout
 let focus = 0, focusTarget = 0;
+let clockT = 0, lastPress = -10, listenAmt = 0;   // booth: the sit-back view while a record plays
+const _dp = new THREE.Vector3(), _dl = new THREE.Vector3();
 let scroll = 0, scrollTarget = 0, scrollVel = 0;
 let out = -1;                 // index of the sleeve that is off the shelf
 let recState = 'none';        // none | sleeve | drag | fly | platter
@@ -619,18 +657,29 @@ function computeLayout() {
   const rows = portrait ? (camera.aspect < 0.62 ? 4 : 3) : 2;
   const baseY = 0.95;
   const top = baseY + (rows - 1) * ROW_H + S + 0.2;
-  const cx = portrait ? 1.5 : -0.9;
+  const boothOn = theme.room === 'booth' && !portrait;
+  const cx = portrait ? 1.5 : boothOn ? BOOTH.cx : -0.9;
   const standCfg = portrait ? { pos: V(0.6, 0, -1.15), yaw: 0, lean: 0.2 } : { pos: V(-4.0, 0, 0.9), yaw: 0.12, lean: 0.2 };
   const span = portrait ? 5.3 : 6.4;
-  const browse = fitPose([V(cx - span, top + 0.55, WALL_Z), V(cx + span, top + 0.55, WALL_Z), V(cx, 0, portrait ? 6.2 : 5.4)], portrait ? 0.42 : 0.5, 1.04);
-  const deckPose = portrait
+  let browse = fitPose([V(cx - span, top + 0.55, WALL_Z), V(cx + span, top + 0.55, WALL_Z), V(cx, 0, portrait ? 6.2 : 5.4)], portrait ? 0.42 : 0.5, 1.04);
+  let deckPose = portrait
     ? fitPose([V(-1.0, 0.4, 3.4), V(4.0, 0.4, 3.4), V(1.5, 0, 4.3), V(0.6, 3.5, -1.8)], 0.86, 1.08)
-    : fitPose([V(-6.45, 3.3, 0.4), V(-4.0, 4.3, 0.2), V(4.05, 0.4, 3.3), V(1.5, 0, 4.1), V(1.5, 1.0, -0.9)], 0.92, 1.07);
+    : fitPose([V(-6.45, 3.3, 0.4), V(-4.0, 4.3, 0.2), V(boothOn ? 7.35 : 4.05, 0.4, 3.3), V(1.5, 0, 4.1), V(1.5, 1.0, -0.9)], 0.92, boothOn ? 1.04 : 1.07);
+  // Booth on a wide screen: both views open up to take in the speakers either side. Narrower windows stay close.
+  const wide = boothOn ? THREE.MathUtils.smoothstep(camera.aspect, 1.45, 1.75) : 0;
+  let deckWide = null;
+  if (wide > 0) {
+    const sx = BOOTH.reach;
+    const mix = (a, b) => ({ pos: a.pos.clone().lerp(b.pos, wide), look: a.look.clone().lerp(b.look, wide), fwd: a.fwd.clone().lerp(b.fwd, wide).normalize() });
+    browse = mix(browse, fitPose([V(cx - span, top + 0.55, WALL_Z), V(cx + span, top + 0.55, WALL_Z), V(cx, 0, 5.4), V(cx - sx, 3, 0.1), V(cx + sx, 3, 0.1)], 0.5, 1.03));
+    deckWide = fitPose([V(cx - sx, 6.9, 0.1), V(cx + sx, 6.9, 0.1), V(cx - sx, 0.6, 0.1), V(1.5, 0, 4.4), V(cx, 0.4, 3.3)], 0.72, 1.03);
+    if (wide < 1) deckWide = mix(deckPose, deckWide);
+  }
   // how much of the wall the browse view shows, for scroll limits and drag scale
   const wallPoint = V(cx, baseY + (top - baseY) / 2, WALL_Z);
   const depth = wallPoint.clone().sub(browse.pos).dot(browse.fwd);
   const halfVis = Math.tan((camera.fov * Math.PI) / 360) * camera.aspect * depth;
-  L = { portrait, rows, baseY, cx, browse, deck: deckPose, halfVis, standCfg };
+  L = { portrait, rows, baseY, cx, browse, deck: deckPose, deckWide, halfVis, standCfg };
 
   stand.position.copy(standCfg.pos);
   stand.rotation.y = standCfg.yaw;
@@ -640,7 +689,7 @@ function computeLayout() {
   stand.updateMatrixWorld(true);
 
   ledges.forEach((l, i) => {
-    l.visible = i < rows;
+    l.visible = i < rows + (theme.room === 'booth' ? 1 : 0);
     l.position.y = baseY + i * ROW_H - 0.045;
   });
   layoutShelf();
@@ -668,6 +717,11 @@ function layoutShelf() {
   });
   const lim = scrollLimits();
   scrollTarget = clamp(scrollTarget, lim[0], lim[1]);
+  const key = [L.rows, Math.ceil(sleeves.length / L.rows), L.baseY, sleeves.length].join();
+  if (key !== layoutShelf.key) {
+    layoutShelf.key = key;
+    booth.layout({ rows: L.rows, cols: Math.ceil(sleeves.length / L.rows), baseY: L.baseY, count: sleeves.length });
+  }
 }
 
 function scrollLimits() {
@@ -1069,6 +1123,7 @@ function hitTest() {
 }
 const armAngleAt = (p) => Math.atan2(-(p.x - PIVOT.x), p.z - PIVOT.z);
 
+canvas.addEventListener('pointerdown', () => { lastPress = clockT; });
 canvas.addEventListener('pointerdown', (e) => {
   if (e.button !== undefined && e.button > 0) return;
   fx.ensure();
@@ -1172,6 +1227,7 @@ function endPointer(e) {
     putBack();
   }
 }
+canvas.addEventListener('pointerup', () => { lastPress = clockT; });
 canvas.addEventListener('pointerup', endPointer);
 canvas.addEventListener('pointercancel', () => {
   if (drag && drag.kind === 'arm') { armState = 'drag'; liftArmHome(); }
@@ -1272,10 +1328,12 @@ function step(dt) {
   lounge += ((loungeOn ? 1 : 0) - lounge) * (1 - Math.exp(-dt * 2.6));
   const le = lounge < 0.001 ? 0 : lounge > 0.999 ? 1 : lounge;
   lampGroup.position.y = LAMP.y + 0.3 * lampUp;
-  key.intensity = K_KEY * (1 - 0.8 * le);
-  hemi.intensity = K_HEMI * (1 - 0.82 * le);
-  fill.intensity = K_FILL * (1 - 0.35 * le);
-  scene.environmentIntensity = K_ENV * (1 - 0.6 * le);
+  const rl = ROOM_LIGHT[theme.room];
+  key.intensity = K_KEY * rl.key * (1 - 0.8 * le);
+  hemi.intensity = K_HEMI * rl.hemi * (1 - 0.82 * le);
+  fill.intensity = K_FILL * rl.fill * (1 - 0.35 * le);
+  scene.environmentIntensity = K_ENV * rl.env * (1 - 0.6 * le);
+  if (theme.room === 'booth') { boothT += dt; booth.update(dt, boothT, readLevels(dt), 1 - 0.5 * le); }
   lampLight.visible = le > 0;
   lampLight.intensity = 8 * le * lampUp;
   lampPool.visible = le > 0;
@@ -1345,8 +1403,17 @@ function step(dt) {
   if (REDUCED) focus = focusTarget;
   else focus += (focusTarget - focus) * (1 - Math.exp(-dt * 3.2));
   const f = ease(clamp(focus, 0, 1));
-  camera.position.lerpVectors(L.browse.pos, L.deck.pos, f);
-  camera.lookAt(V(0, 0, 0).lerpVectors(L.browse.look, L.deck.look, f));
+  // Booth on a wide screen: once the needle is down and hands are off, the deck view eases back to take in the
+  // speakers. Any press brings it in close again for handling.
+  clockT += dt;
+  const sitBack = !!L.deckWide && needleDown && motorOn && !drag && armState !== 'drag' && clockT - lastPress > 1.3;
+  listenAmt += ((sitBack ? 1 : 0) - listenAmt) * (1 - Math.exp(-dt * (sitBack ? 1.5 : 4.5)));
+  if (listenAmt < 0.0005) listenAmt = 0;
+  const le2 = listenAmt * listenAmt * (3 - 2 * listenAmt);
+  const dPos = L.deckWide ? _dp.lerpVectors(L.deck.pos, L.deckWide.pos, le2) : L.deck.pos;
+  const dLook = L.deckWide ? _dl.lerpVectors(L.deck.look, L.deckWide.look, le2) : L.deck.look;
+  camera.position.lerpVectors(L.browse.pos, dPos, f);
+  camera.lookAt(V(0, 0, 0).lerpVectors(L.browse.look, dLook, f));
 
   // the held sleeve turns its face toward the mouse, eased, with a slow idle sway
   const follow = inHand >= 0 && !drag ? 1 : 0;
@@ -1625,9 +1692,11 @@ async function loadShowcase(url) {
     $('dVinyl').value = theme.vinyl;
     $('dCounter').value = theme.counter;
     $('dClear').checked = !!theme.translucent;
-    const show = () => { $('dOut').textContent = JSON.stringify({ deck: theme.deck, vinyl: theme.vinyl, translucent: !!theme.translucent, mat: theme.mat, counter: theme.counter }); };
+    const show = () => { $('dOut').textContent = JSON.stringify({ deck: theme.deck, vinyl: theme.vinyl, translucent: !!theme.translucent, mat: theme.mat, counter: theme.counter, room: theme.room }); };
     if (theme.mat !== 'stock') $('dMat').value = theme.mat;
     $('dMat').addEventListener('input', (e) => { applyTheme({ mat: e.target.value }); show(); });
+    $('dRoom').value = theme.room;
+    $('dRoom').addEventListener('change', (e) => { applyTheme({ room: e.target.value }); show(); });
     $('dClear').addEventListener('change', (e) => { applyTheme({ translucent: e.target.checked }); show(); });
     $('dDeck').addEventListener('input', (e) => { applyTheme({ deck: e.target.value }); show(); });
     $('dVinyl').addEventListener('input', (e) => { applyTheme({ vinyl: e.target.value }); show(); });
@@ -1690,12 +1759,15 @@ window.__deck = {
     needleDown, pos: +engine.pos.toFixed(3), dur: +engine.dur.toFixed(3), ended: engine.ended, ready: engine.ready,
     focus: +focus.toFixed(3), scroll: +scroll.toFixed(3), tweens: tweens.length, PHI_OUT, PHI_IN, portrait: L.portrait, rows: L.rows,
     audio: fx.ctx ? fx.ctx.state : 'none', source: !!(engine.src), engineError: engine.error, errors: pageErrors.slice(),
+    listen: +listenAmt.toFixed(3),
+    levels: { l: +booth.env.l.toFixed(3), r: +booth.env.r.toFixed(3), bass: +booth.env.bass.toFixed(3), real: lvOut.real }, tapped: fileEngine.tapped,
     model: modelReady, discord: discordState, engine: engine.name, theme: { ...theme }, showcase: showcase ? showcase.title : null, inHand, flipped, tiltYaw: +tiltYaw.toFixed(3), tiltPitch: +tiltPitch.toFixed(3), lounge: loungeOn, loungeAmt: +lounge.toFixed(3), snap: +snapAmt.toFixed(3), board: collectionName,
     recHome: out >= 0 && record.visible ? +record.position.distanceTo(recPoseInSleeve(sleeves[out].mesh, SLIDE).pos).toFixed(3) : null,
     hint: lastHint, title: out >= 0 ? sleeves[out].rec.title : null,
   }),
   manual: (on) => { manual = on; },
   theme: (t) => { applyTheme(t); return { ...theme }; },
+  el: () => fileEngine.el,
   advance: (sec, dt = 1 / 60) => { const n = Math.round(sec / dt); for (let i = 0; i < n; i++) step(dt); render(); },
   screen: (what, arg) => {
     scene.updateMatrixWorld(true);

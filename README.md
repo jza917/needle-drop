@@ -11,4 +11,4 @@ A three.js listening bar: records on a wall, played by hand on a turntable.
 
 Live: https://jza917.github.io/needle-drop/ · Showcase: https://jza917.github.io/needle-drop/showcase/ · Every iteration: https://jza917.github.io/needle-drop/versions/
 
-Each tag `vNN` on this branch matches snapshot `NN` on the site. Iterations 01 to 13 were published before the source was tracked, so only their built copies exist.
+Each commit on this branch whose message starts with `NN:` matches snapshot `NN` on the site. Iterations 01 to 13 were published before the source was tracked, so only their built copies exist.

@@ -7,7 +7,8 @@
     "vinyl": "#a04000",
     "translucent": true,
     "counter": "blackmarble",
-    "mat": "#2f3033"
+    "mat": "#2f3033",
+    "room": "booth"
   },
   "tracks": [
     {
