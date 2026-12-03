@@ -134,5 +134,13 @@
   "when": "2026-12-03T15:26:44-08:00",
   "build": "",
   "showcase": true
+ },
+ {
+  "n": 18,
+  "id": "18-mobygratis-crate-hosted-beside-boomtropics-audio",
+  "title": "mobygratis crate hosted beside BOOMTROPICS: audio and covers on the toggle, no file picking",
+  "when": "2026-12-03T15:56:01-08:00",
+  "build": "",
+  "showcase": true
  }
 ]
