@@ -67,6 +67,18 @@
   a.btn { display: inline-block; text-decoration: none; }
   a.btn[hidden], #sourceBtn[hidden] { display: none; }
   #barBtn { background: #1ed760; border-color: #1ed760; color: #06140b; font-weight: 500; }
+  #crates { display: flex; border: 1px solid var(--faint); border-radius: 999px; background: rgba(10, 14, 13, 0.72); padding: 2px; }
+  #crates[hidden] { display: none; }
+  #crates button { border: 0; background: none; border-radius: 999px; padding: 6px 12px; max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #crates button[aria-pressed="true"] { background: var(--cream); color: #14110c; }
+  #crates #crateX { padding: 6px 9px; color: var(--dim); }
+  #ownFiles { margin-top: 14px; border-top: 1px solid var(--faint); padding-top: 12px; }
+  #ownFiles .fine { margin: 8px 0 0; }
+  #dropzone { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(8, 12, 11, 0.78); border: 3px dashed var(--accent); pointer-events: none; }
+  #dropzone[hidden] { display: none; }
+  #dropzone div { text-align: center; color: var(--cream); }
+  #dropzone b { display: block; font: 400 44px/1.1 'Instrument Serif', Georgia, serif; font-style: italic; }
+  #dropzone span { display: block; margin-top: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.14em; font-size: 11px; }
   #design { top: 84px; left: 24px; display: grid; grid-template-columns: auto auto; gap: 8px 10px; align-items: center; padding: 14px;
     background: rgba(16, 22, 20, 0.92); border: 1px solid var(--faint); border-radius: 12px; text-transform: uppercase; font-size: 10px; letter-spacing: 0.12em; }
   #design[hidden] { display: none; }
@@ -132,8 +144,8 @@
     #hint { font-size: 18px; }
     #view { right: auto; left: 16px; top: 50px; bottom: auto; }
     /* showcase: the title gets its own row, the wider button row sits under it */
-    body.showcase #top { top: 48px; left: 16px; right: auto; }
-    body.showcase #view { top: 88px; }
+    body.showcase #top { top: 48px; left: 16px; right: 12px; flex-wrap: wrap; }
+    body.showcase #view { top: 128px; }   /* under the two rows of buttons */
     #view button { padding: 7px 12px; }
     #panel { top: 92px; right: 12px; width: calc(100vw - 24px); max-height: calc(100vh - 110px); }
     #peek { display: none; }
@@ -150,6 +162,9 @@
 
 <div id="top" class="hud">
   <button id="loungeBtn" aria-pressed="false" title="Raise the deck lamp and dim the room">Lounge</button>
+  <div id="crates" role="group" aria-label="Crate" hidden>
+    <button id="crateA" aria-pressed="true"></button><button id="crateB" aria-pressed="false">Your crate</button><button id="crateX" aria-label="Forget the dropped-in crate" title="Forget this crate" hidden>&times;</button>
+  </div>
   <a id="barBtn" class="btn" target="_blank" rel="noopener" hidden>Open Your Spotify Listening Bar</a>
   <button id="sourceBtn" aria-expanded="false" aria-controls="panel"><span class="dot" id="sourceDot"></span><span id="sourceName">Demo crate</span></button>
 </div>
@@ -169,6 +184,8 @@
 </div>
 <div id="peek" class="hud" aria-hidden="true"></div>
 <div id="toast" class="hud" role="status"></div>
+<input type="file" id="crateInput" multiple accept="audio/*,image/*,.json,.mp3,.wav,.m4a,.aac,.ogg,.flac" hidden>
+<div id="dropzone" hidden><div><b>Drop to make a crate</b><span>Audio files or a folder. They stay on this computer.</span></div></div>
 
 <div id="panel" class="hud" role="dialog" aria-label="Music source">
   <div id="panelSetup">
@@ -215,6 +232,10 @@
       <button id="signOutBtn">Sign out</button>
     </div>
   </div>
+  <div id="ownFiles">
+    <button id="ownFilesBtn">Play your own files</button>
+    <p class="fine">Or drop audio files or a folder anywhere on the page. They stay on this computer.</p>
+  </div>
   <p id="panelStatus" style="margin:12px 0 0"></p>
 </div>
 
@@ -239,6 +260,6 @@
 
 <div id="view" class="hud"><button id="viewBtn">To the turntable</button></div>
 
-<script src="game.js?v=e540c72bb0"></script>
+<script src="game.js?v=63853e5d37"></script>
 </body>
 </html>

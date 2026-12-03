@@ -118,5 +118,13 @@
   "when": "2026-12-02T18:25:15-08:00",
   "build": "",
   "showcase": true
+ },
+ {
+  "n": 16,
+  "id": "16-drop-in-crate-your-own-files-as-records-with-a-c",
+  "title": "Drop-in crate: your own files as records, with a crate toggle on the showcase",
+  "when": "2026-12-03T13:41:13-08:00",
+  "build": "",
+  "showcase": true
  }
 ]

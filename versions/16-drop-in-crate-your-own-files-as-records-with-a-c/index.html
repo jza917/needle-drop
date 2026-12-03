@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Needle Drop</title>
+<link rel="icon" href="data:,">
+<style>
+  /* One dark listening-room world by choice: 3D scene full-bleed, HUD in the corners, guide bottom centre. */
+  /* fonts ship with the page, so it also works where outside hosts are blocked (a Discord Activity) */
+  @font-face { font-family: 'Anton'; font-weight: 400; font-display: swap; src: url(fonts/anton-latin-400-normal.woff2) format('woff2'); }
+  @font-face { font-family: 'DM Mono'; font-weight: 400; font-display: swap; src: url(fonts/dm-mono-latin-400-normal.woff2) format('woff2'); }
+  @font-face { font-family: 'DM Mono'; font-weight: 500; font-display: swap; src: url(fonts/dm-mono-latin-500-normal.woff2) format('woff2'); }
+  @font-face { font-family: 'Instrument Serif'; font-weight: 400; font-display: swap; src: url(fonts/instrument-serif-latin-400-normal.woff2) format('woff2'); }
+  @font-face { font-family: 'Instrument Serif'; font-style: italic; font-weight: 400; font-display: swap; src: url(fonts/instrument-serif-latin-400-italic.woff2) format('woff2'); }
+  :root {
+    color-scheme: dark;
+    --cream: #f1e8d8;
+    --dim: rgba(241, 232, 216, 0.58);
+    --faint: rgba(241, 232, 216, 0.16);
+    --ink: #0d1211;
+    --accent: #ff5a1f;
+    --mono: 'DM Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --serif: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--ink); color: var(--cream); overflow: hidden; }
+  body { font-family: var(--mono); font-size: 12px; letter-spacing: 0.04em; -webkit-font-smoothing: antialiased; }
+  canvas#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+  #vignette { position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 45%, rgba(0,0,0,0.5) 100%); }
+  .hud { position: fixed; pointer-events: none; }
+  .hud > * { pointer-events: auto; }
+
+  #brand { top: 20px; left: 24px; }
+  #brand h1 { font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 30px; line-height: 1; margin: 0; letter-spacing: 0; }
+  #brand p { margin: 6px 0 0; color: var(--dim); text-transform: uppercase; font-size: 10px; letter-spacing: 0.14em; }
+
+  #top { top: 18px; right: 20px; display: flex; gap: 8px; align-items: center; }
+  button, .btn { font: inherit; color: var(--cream); background: rgba(13, 18, 17, 0.62); border: 1px solid var(--faint);
+    border-radius: 999px; padding: 9px 14px; cursor: pointer; text-transform: uppercase; letter-spacing: 0.12em; font-size: 10px;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: border-color .15s, background .15s; }
+  button:hover { border-color: rgba(241, 232, 216, 0.5); }
+  button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.solid { background: var(--accent); border-color: var(--accent); color: #160a04; font-weight: 500; }
+  button .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-right: 8px; vertical-align: 1px; }
+  button .dot.live { background: #1ed760; }
+
+  /* text blocks carry their own dark backing, so they read over a light counter too */
+  #now { left: 24px; bottom: 22px; max-width: min(360px, 44vw); background: rgba(13, 18, 17, 0.6); border: 1px solid var(--faint); border-radius: 14px; padding: 14px 18px 12px;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  #now .k { color: var(--dim); text-transform: uppercase; font-size: 10px; letter-spacing: 0.16em; }
+  #now .t { font-family: var(--serif); font-size: 34px; line-height: 1.02; letter-spacing: 0; margin: 6px 0 4px; }
+  #now .a { color: var(--dim); text-transform: uppercase; letter-spacing: 0.12em; }
+  #now .bar { height: 2px; background: var(--faint); margin-top: 12px; position: relative; width: 240px; max-width: 100%; }
+  #now .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); width: 0; }
+  #now .time { margin-top: 6px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  #now a { color: var(--cream); margin-left: 10px; }
+  #now[hidden] { display: none; }
+
+  #guide { left: 50%; bottom: 22px; transform: translateX(-50%); text-align: center; width: max-content; max-width: 92vw; }
+  #steps { list-style: none; display: flex; gap: 6px; padding: 0; margin: 0 0 10px; justify-content: center; }
+  #steps li { padding: 5px 10px; border-radius: 999px; border: 1px solid var(--faint); color: var(--dim); text-transform: uppercase; font-size: 10px;
+    letter-spacing: 0.12em; background: rgba(13, 18, 17, 0.5); }
+  #steps li.on { color: #160a04; background: var(--cream); border-color: var(--cream); }
+  #steps li.done { color: var(--cream); }
+  a.btn { display: inline-block; text-decoration: none; }
+  a.btn[hidden], #sourceBtn[hidden] { display: none; }
+  #barBtn { background: #1ed760; border-color: #1ed760; color: #06140b; font-weight: 500; }
+  #crates { display: flex; border: 1px solid var(--faint); border-radius: 999px; background: rgba(10, 14, 13, 0.72); padding: 2px; }
+  #crates[hidden] { display: none; }
+  #crates button { border: 0; background: none; border-radius: 999px; padding: 6px 12px; max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #crates button[aria-pressed="true"] { background: var(--cream); color: #14110c; }
+  #crates #crateX { padding: 6px 9px; color: var(--dim); }
+  #ownFiles { margin-top: 14px; border-top: 1px solid var(--faint); padding-top: 12px; }
+  #ownFiles .fine { margin: 8px 0 0; }
+  #dropzone { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(8, 12, 11, 0.78); border: 3px dashed var(--accent); pointer-events: none; }
+  #dropzone[hidden] { display: none; }
+  #dropzone div { text-align: center; color: var(--cream); }
+  #dropzone b { display: block; font: 400 44px/1.1 'Instrument Serif', Georgia, serif; font-style: italic; }
+  #dropzone span { display: block; margin-top: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.14em; font-size: 11px; }
+  #design { top: 84px; left: 24px; display: grid; grid-template-columns: auto auto; gap: 8px 10px; align-items: center; padding: 14px;
+    background: rgba(16, 22, 20, 0.92); border: 1px solid var(--faint); border-radius: 12px; text-transform: uppercase; font-size: 10px; letter-spacing: 0.12em; }
+  #design[hidden] { display: none; }
+  #design input[type=color] { width: 44px; height: 26px; padding: 0; border: 1px solid var(--faint); border-radius: 6px; background: none; }
+  #design select { font: inherit; color: var(--cream); background: #0a0e0d; border: 1px solid var(--faint); border-radius: 6px; padding: 5px; }
+  #design button, #design code { grid-column: 1 / -1; }
+  #design code { text-transform: none; letter-spacing: 0; font-size: 10px; color: var(--dim); max-width: 220px; word-break: break-all; }
+  #hand { display: flex; gap: 8px; justify-content: center; margin: 0 0 10px; }
+  #hand[hidden], #steps[hidden] { display: none; }
+  #loungeBtn[aria-pressed="true"] { background: #ffb36b; border-color: #ffb36b; color: #160a04; }
+  #hint { font-family: var(--serif); font-size: 21px; letter-spacing: 0; min-height: 26px; display: inline-block; padding: 3px 16px 5px; border-radius: 999px; background: rgba(13, 18, 17, 0.6); }
+  #hint:empty { background: none; }
+
+  #view { right: 20px; bottom: 22px; }
+
+  #peek { left: 50%; top: 22px; transform: translateX(-50%); color: var(--cream); text-align: center; opacity: 0; transition: opacity .15s;
+    background: rgba(13, 18, 17, 0.62); border: 1px solid var(--faint); border-radius: 999px; padding: 8px 16px; white-space: nowrap; max-width: 70vw;
+    overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+  #peek.on { opacity: 1; }
+  #peek b { font-family: var(--serif); font-weight: 400; font-size: 16px; letter-spacing: 0; margin-right: 10px; }
+
+  #toast { left: 50%; top: 70px; transform: translateX(-50%); background: #2a1208; border: 1px solid var(--accent); color: var(--cream);
+    border-radius: 10px; padding: 10px 14px; max-width: min(520px, 90vw); display: none; text-transform: none; letter-spacing: 0.02em; line-height: 1.5; }
+  #toast.on { display: block; }
+
+  #panel { top: 62px; right: 20px; width: min(400px, calc(100vw - 40px)); max-height: calc(100vh - 140px); overflow: auto;   /* stops above the view button */
+    background: rgba(16, 22, 20, 0.94); border: 1px solid var(--faint); border-radius: 14px; padding: 18px; display: none;
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); line-height: 1.55; letter-spacing: 0.02em; }
+  #panel.on { display: block; }
+  #panel h2 { font-family: var(--serif); font-weight: 400; font-size: 24px; margin: 0 0 6px; letter-spacing: 0; }
+  #panel p { margin: 0 0 12px; color: var(--dim); }
+  #panel ol { margin: 0 0 14px; padding-left: 18px; color: var(--dim); }
+  #panel ol li { margin-bottom: 6px; }
+  #panel a { color: var(--cream); }
+  #panel code { display: block; background: #0a0e0d; border: 1px solid var(--faint); border-radius: 8px; padding: 8px 10px; margin: 6px 0; color: var(--cream);
+    word-break: break-all; font-family: var(--mono); font-size: 11px; }
+  #panel label { display: block; text-transform: uppercase; letter-spacing: 0.14em; font-size: 10px; color: var(--dim); margin-bottom: 6px; }
+  #panel input { width: 100%; font: inherit; color: var(--cream); background: #0a0e0d; border: 1px solid var(--faint); border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+  #panel .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  #panel .warn { color: #ffb38f; }
+  #panel ul.need { list-style: none; margin: 0 0 12px; padding: 0; color: var(--dim); }
+  #panel ul.need li { position: relative; padding-left: 18px; margin-bottom: 8px; }
+  #panel ul.need li::before { content: ''; position: absolute; left: 2px; top: 0.5em; width: 7px; height: 7px; border-radius: 50%; background: #1ed760; }
+  #panel ul.need b { color: var(--cream); font-weight: 500; }
+  #panel .fine { font-size: 11px; }
+  #panel details { margin-top: 14px; border-top: 1px solid var(--faint); padding-top: 10px; }
+  #panel summary { cursor: pointer; color: var(--dim); text-transform: uppercase; letter-spacing: 0.14em; font-size: 10px; margin-bottom: 10px; }
+  #panel #gate[hidden] + details { margin-top: 0; border-top: 0; padding-top: 0; }
+  #lists { display: grid; gap: 6px; margin: 4px 0 14px; }
+  #lists button { border-radius: 10px; text-align: left; text-transform: none; letter-spacing: 0.02em; font-size: 12px; display: flex; justify-content: space-between; gap: 12px; }
+  #lists button span { color: var(--dim); white-space: nowrap; }
+  #lists button.cur { border-color: var(--accent); }
+
+  @media (max-width: 720px) {
+    #brand { top: 14px; left: 16px; }
+    #brand h1 { font-size: 24px; }
+    #brand p { display: none; }
+    #top { top: 12px; right: 12px; }
+    #now { left: 16px; right: 16px; bottom: 98px; max-width: none; }
+    #now .t { font-size: 26px; }
+    #guide { bottom: 14px; }
+    #steps li { padding: 4px 8px; font-size: 9px; }
+    #hint { font-size: 18px; }
+    #view { right: auto; left: 16px; top: 50px; bottom: auto; }
+    /* showcase: the title gets its own row, the wider button row sits under it */
+    body.showcase #top { top: 48px; left: 16px; right: 12px; flex-wrap: wrap; }
+    body.showcase #view { top: 128px; }   /* under the two rows of buttons */
+    #view button { padding: 7px 12px; }
+    #panel { top: 92px; right: 12px; width: calc(100vw - 24px); max-height: calc(100vh - 110px); }
+    #peek { display: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="gl" tabindex="0" aria-label="A wall of records and a turntable. Pick a record, place it on the platter, start the motor and drop the needle."></canvas>
+
+<div id="brand" class="hud">
+  <h1 id="brandTitle">Needle Drop</h1>
+  <p id="brandSub">A playlist you play by hand</p>
+</div>
+
+<div id="top" class="hud">
+  <button id="loungeBtn" aria-pressed="false" title="Raise the deck lamp and dim the room">Lounge</button>
+  <div id="crates" role="group" aria-label="Crate" hidden>
+    <button id="crateA" aria-pressed="true"></button><button id="crateB" aria-pressed="false">Your crate</button><button id="crateX" aria-label="Forget the dropped-in crate" title="Forget this crate" hidden>&times;</button>
+  </div>
+  <a id="barBtn" class="btn" target="_blank" rel="noopener" hidden>Open Your Spotify Listening Bar</a>
+  <button id="sourceBtn" aria-expanded="false" aria-controls="panel"><span class="dot" id="sourceDot"></span><span id="sourceName">Demo crate</span></button>
+</div>
+
+<div id="design" class="hud" hidden>
+  <label for="dDeck">Turntable</label><input type="color" id="dDeck">
+  <label for="dVinyl">Vinyl</label><input type="color" id="dVinyl">
+  <label for="dClear">Translucent</label><input type="checkbox" id="dClear">
+  <label for="dMat">Slip mat</label><input type="color" id="dMat" value="#b0531f">
+  <label for="dCounter">Counter</label>
+  <select id="dCounter"><option value="walnut">Walnut</option><option value="oak">Oak</option><option value="marble">Marble</option><option value="blackmarble">Black marble</option><option value="concrete">Concrete</option></select>
+  <label for="dRoom">Room</label>
+  <select id="dRoom"><option value="shelf">Shelf</option><option value="booth">Booth</option></select>
+  <label for="dSpk">Speakers on the counter</label><input type="checkbox" id="dSpk">
+  <button id="dCopy">Copy settings</button>
+  <code id="dOut"></code>
+</div>
+<div id="peek" class="hud" aria-hidden="true"></div>
+<div id="toast" class="hud" role="status"></div>
+<input type="file" id="crateInput" multiple accept="audio/*,image/*,.json,.mp3,.wav,.m4a,.aac,.ogg,.flac" hidden>
+<div id="dropzone" hidden><div><b>Drop to make a crate</b><span>Audio files or a folder. They stay on this computer.</span></div></div>
+
+<div id="panel" class="hud" role="dialog" aria-label="Music source">
+  <div id="panelSetup">
+    <h2>Open your Spotify listening bar</h2>
+    <p id="framedNote" class="warn" hidden>Spotify sign-in cannot run inside this preview. Serve the standalone file from <b>http://127.0.0.1</b> (or your own https address) and this panel becomes live. The steps below are what it will ask for.</p>
+    <div id="gate" hidden>
+      <p>Your playlists become records on the wall. This is a private test, so check these four things first.</p>
+      <ul class="need">
+        <li><b>Spotify Premium.</b> Free and mobile-only plans can sign in, but the records will not play.</li>
+        <li><b>A seat on the tester list.</b> Spotify limits a test app to five people. Send the email on your Spotify account to whoever invited you, and connect once they say you are in.</li>
+        <li><b>A desktop browser.</b> Chrome, Edge, Firefox or Safari. Phones are less reliable.</li>
+        <li><b>Playlists you made.</b> Only playlists you own or collaborate on can be opened.</li>
+      </ul>
+      <p class="fine">Spotify will ask to play music in this tab and to read your playlists and account details. Sign-in is kept in this browser only.</p>
+      <p id="gateNote" class="warn" role="alert" hidden></p>
+      <div class="row">
+        <button id="gateConnect" class="solid">Connect Spotify</button>
+        <button id="gateDemo">Use the demo crate</button>
+      </div>
+    </div>
+    <details id="ownApp">
+      <summary>Use your own Spotify app</summary>
+      <ol>
+        <li>Create an app at <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a> and tick <b>Web API</b> and <b>Web Playback SDK</b>. Your account needs Spotify Premium.</li>
+        <li>Add this exact Redirect URI to the app: <code id="redirect"></code></li>
+        <li>Paste the app's Client ID below.</li>
+      </ol>
+      <p id="hostNote" class="warn" hidden>Spotify rejects "localhost". Open this page as http://127.0.0.1 instead.</p>
+      <label for="clientId">Client ID</label>
+      <input id="clientId" autocomplete="off" spellcheck="false" placeholder="32 characters from the Spotify dashboard">
+      <div class="row">
+        <button id="connectBtn" class="solid">Connect Spotify</button>
+        <button id="copyBtn">Copy redirect URI</button>
+      </div>
+    </details>
+  </div>
+  <div id="panelLists" hidden>
+    <h2>Your playlists</h2>
+    <p>Each track becomes a record. Only playlists you own or collaborate on can be opened.</p>
+    <p id="listsNote" class="warn" role="alert" hidden></p>
+    <div id="lists"></div>
+    <div class="row">
+      <button id="demoBtn">Use the demo crate</button>
+      <button id="signOutBtn">Sign out</button>
+    </div>
+  </div>
+  <div id="ownFiles">
+    <button id="ownFilesBtn">Play your own files</button>
+    <p class="fine">Or drop audio files or a folder anywhere on the page. They stay on this computer.</p>
+  </div>
+  <p id="panelStatus" style="margin:12px 0 0"></p>
+</div>
+
+<div id="now" class="hud" hidden>
+  <div class="k" id="nowK">On the stand</div>
+  <div class="t" id="nowT"></div>
+  <div class="a" id="nowA"></div>
+  <div class="bar"><i id="nowBar"></i></div>
+  <div class="time"><span id="nowTime">0:00 / 0:00</span><a id="nowLink" target="_blank" rel="noopener" hidden>Open in Spotify</a></div>
+</div>
+
+<div id="guide" class="hud">
+  <ol id="steps" aria-hidden="true">
+    <li>1 Pick</li><li>2 Place</li><li>3 Start</li><li>4 Drop</li>
+  </ol>
+  <div id="hand" hidden>
+    <button id="putBackBtn">Back on the shelf</button>
+    <button id="toStandBtn" class="solid">Put it on the stand</button>
+  </div>
+  <div id="hint" role="status" aria-live="polite"></div>
+</div>
+
+<div id="view" class="hud"><button id="viewBtn">To the turntable</button></div>
+
+<script src="game.js?v=63853e5d37"></script>
+</body>
+</html>
