@@ -13,6 +13,7 @@ import {
 } from './textures.js';
 import { Fx, MockEngine, FileEngine } from './audio.js';
 import { createBooth, BOOTH, COUNTER_SPK } from './booth.js';
+import { filesFromDrop, hasFiles, buildCrate, saveCrate, savedCrate, forgetCrate, durationOf } from './crate.js';
 import * as sp from './spotify.js';
 import { DiscordSDK } from '@discord/embedded-app-sdk';
 
@@ -881,6 +882,7 @@ function hardReset() {
 
 function loadCollection(list, newMode, newEngine, name) {
   hardReset();
+  if (mode === 'local' && newMode !== 'local') restoreHome();
   for (const s of sleeves) {
     s.mesh.removeFromParent();
     if (s.mat.map) s.mat.map.dispose();
@@ -895,9 +897,95 @@ function loadCollection(list, newMode, newEngine, name) {
   sleeves = list.map(makeSleeve);
   layoutShelf();
   scroll = scrollTarget = scrollLimits()[0];
-  $('sourceName').textContent = mode === 'spotify' ? 'Spotify' : 'Demo crate';
-  $('sourceDot').className = 'dot' + (mode === 'spotify' ? ' live' : '');
+  $('sourceName').textContent = mode === 'spotify' ? 'Spotify' : mode === 'local' ? collectionName : 'Demo crate';
+  $('sourceDot').className = 'dot' + (mode === 'spotify' || mode === 'local' ? ' live' : '');
+  syncCrateUi();
 }
+
+// ---------- drop-in crate: the visitor's own audio files as records ----------
+// The files never leave this computer. They play from memory, and a copy is kept in this browser's storage.
+let local = null, stash = null, localUrls = [], showcaseList = null, baseTheme = null, homeBrand = null;
+function restoreHome() {
+  if (baseTheme) applyTheme(baseTheme);
+  if (homeBrand) { $('brandTitle').textContent = homeBrand.title; $('brandSub').textContent = homeBrand.sub; document.title = homeBrand.doc; }
+  sp.store.del('source');
+}
+async function openCrate(crate, { save = true } = {}) {
+  const urls = [], mk = (b) => { const u = URL.createObjectURL(b); urls.push(u); return u; };
+  const list = crate.tracks.map((t, i) => {
+    const d = DEMO[i % DEMO.length];
+    return {
+      id: 'local' + i, title: t.title || 'Untitled', artist: t.artist || crate.title, album: t.album || '', dur: 0,
+      audio: mk(t.audio), image: t.cover ? mk(t.cover) : null,
+      seed: hash((t.title || 'x') + i) % 100000, style: i % 7, palette: (i * 5 + 2) % 8, feel: d.feel, bpm: d.bpm, scale: d.scale,
+    };
+  });
+  const durs = await Promise.all(list.map((r) => durationOf(r.audio)));
+  const playable = list.filter((r, i) => durs[i] >= 0);
+  list.forEach((r, i) => { r.dur = Math.max(0, durs[i]); });
+  if (!playable.length) { urls.forEach((u) => URL.revokeObjectURL(u)); toast('None of those files could be played in this browser.'); return false; }
+  if (mode !== 'local') {
+    baseTheme = { ...theme };
+    homeBrand = { title: $('brandTitle').textContent, sub: $('brandSub').textContent, doc: document.title };
+  }
+  loadCollection(playable, 'local', mock, crate.title);     // also drops the previous crate's records
+  localUrls.forEach((u) => URL.revokeObjectURL(u));
+  localUrls = urls;
+  local = stash = crate;
+  local.count = playable.length;
+  applyTheme({ ...baseTheme, speakers: true, ...(crate.theme || {}) });   // real audio, so the speakers have something to follow
+  $('brandTitle').textContent = crate.title;
+  $('brandSub').textContent = crate.subtitle || 'Your files, played from this computer';
+  sp.store.set('source', 'local');
+  if (save) saveCrate(crate).then((ok) => { crate.saved = ok; });
+  syncCrateUi();
+  togglePanel(false);
+  return true;
+}
+async function takeFiles(files) {
+  const crate = await buildCrate(files);
+  if (!crate) { toast('No audio files there. Drop MP3, WAV or similar files, or a folder of them.'); return false; }
+  const ok = await openCrate(crate);
+  if (ok) {
+    const skipped = crate.tracks.length - crate.count;
+    toast(`${crate.count} record${crate.count === 1 ? '' : 's'} from your files. They stay on this computer.` + (skipped ? ` ${skipped} could not be played.` : '') + (crate.missing.length ? ` Not found: ${crate.missing.slice(0, 3).join(', ')}.` : ''));
+  }
+  return ok;
+}
+function leaveCrate() {
+  if (mode !== 'local') return;
+  if (showcase) loadCollection(showcaseList && showcaseList.length ? showcaseList : DEMO, 'showcase', mock, showcase.title || 'Showcase');
+  else loadCollection(DEMO, 'demo', mock);
+}
+// On a showcase page the top bar carries a two-way switch: the page's own crate, and the visitor's.
+function syncCrateUi() {
+  const sw = $('crates');
+  if (!sw) return;
+  sw.hidden = !showcase;
+  $('crateA').textContent = showcase ? (showcase.title || 'Showcase') : '';
+  $('crateB').textContent = stash ? stash.title : 'Your crate';
+  $('crateB').title = stash ? 'Play the crate you dropped in' : 'Choose audio files, or drop a folder anywhere on the page';
+  $('crateA').setAttribute('aria-pressed', String(mode !== 'local'));
+  $('crateB').setAttribute('aria-pressed', String(mode === 'local'));
+  $('crateX').hidden = !stash;
+}
+$('crateA').addEventListener('click', leaveCrate);
+$('crateB').addEventListener('click', () => { if (mode === 'local') return; if (stash) openCrate(stash, { save: false }); else $('crateInput').click(); });
+$('crateX').addEventListener('click', () => { leaveCrate(); forgetCrate(); localUrls.forEach((u) => URL.revokeObjectURL(u)); localUrls = []; local = stash = null; syncCrateUi(); toast('Crate forgotten. Your files are untouched.'); });
+$('ownFilesBtn').addEventListener('click', () => $('crateInput').click());
+$('crateInput').addEventListener('change', (e) => { const f = [...e.target.files]; f.forEach((x) => { x.relPath = x.webkitRelativePath || x.name; }); e.target.value = ''; if (f.length) takeFiles(f); });
+let dragDepth = 0;
+window.addEventListener('dragenter', (e) => { if (!hasFiles(e.dataTransfer)) return; e.preventDefault(); dragDepth++; $('dropzone').hidden = false; });
+window.addEventListener('dragover', (e) => { if (hasFiles(e.dataTransfer)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+window.addEventListener('dragleave', (e) => { if (!hasFiles(e.dataTransfer)) return; dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) $('dropzone').hidden = true; });
+window.addEventListener('drop', async (e) => {
+  if (!hasFiles(e.dataTransfer)) return;
+  e.preventDefault();
+  dragDepth = 0;
+  $('dropzone').hidden = true;
+  fx.ensure();
+  takeFiles(await filesFromDrop(e.dataTransfer));
+});
 
 // ---------- actions ----------
 // Pull a sleeve off the wall and hold it up for a look.
@@ -1678,6 +1766,7 @@ async function loadShowcase(url) {
       seed: hash(t.title || 'x' + i) % 100000, style: i % 7, palette: (i * 5 + 2) % 8, feel: d.feel, bpm: d.bpm, scale: d.scale,
     };
   });
+  showcaseList = list;
   loadCollection(list.length ? list : DEMO, 'showcase', mock, cfg.title || 'Showcase');
   if (cfg.title) { $('brandTitle').textContent = cfg.title; document.title = cfg.title; }
   $('brandSub').textContent = cfg.subtitle || 'Records you play by hand';
@@ -1732,6 +1821,8 @@ async function boot() {
     try { await loadShowcase(showUrl); } catch (e) { if (named) toast('The showcase settings would not load: ' + e.message); loadCollection(DEMO, 'demo', mock); }
   } else loadCollection(DEMO, 'demo', mock);
   showSetup();
+  stash = await savedCrate();          // a crate dropped in on an earlier visit
+  syncCrateUi();
   let last = performance.now();
   const loop = (now) => {
     const dt = Math.min(0.05, (now - last) / 1000);
@@ -1751,6 +1842,8 @@ async function boot() {
       status(e.message);
     }
   }
+  // the listening bar reopens on the visitor's own crate if that is what they were last playing
+  if (!showcase && stash && sp.store.get('source') === 'local') openCrate(stash, { save: false });
 }
 
 // ---------- test and automation hooks ----------
@@ -1764,6 +1857,7 @@ window.__deck = {
     needleDown, pos: +engine.pos.toFixed(3), dur: +engine.dur.toFixed(3), ended: engine.ended, ready: engine.ready,
     focus: +focus.toFixed(3), scroll: +scroll.toFixed(3), tweens: tweens.length, PHI_OUT, PHI_IN, portrait: L.portrait, rows: L.rows,
     audio: fx.ctx ? fx.ctx.state : 'none', source: !!(engine.src), engineError: engine.error, errors: pageErrors.slice(),
+    crate: local && mode === 'local' ? { title: local.title, count: local.count, saved: !!local.saved } : null, stash: stash ? stash.title : null,
     listen: +listenAmt.toFixed(3),
     levels: { l: +booth.env.l.toFixed(3), r: +booth.env.r.toFixed(3), bass: +booth.env.bass.toFixed(3), real: lvOut.real }, tapped: fileEngine.tapped,
     model: modelReady, discord: discordState, engine: engine.name, theme: { ...theme }, showcase: showcase ? showcase.title : null, inHand, flipped, tiltYaw: +tiltYaw.toFixed(3), tiltPitch: +tiltPitch.toFixed(3), lounge: loungeOn, loungeAmt: +lounge.toFixed(3), snap: +snapAmt.toFixed(3), board: collectionName,

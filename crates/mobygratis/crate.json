@@ -1,0 +1,76 @@
+{
+  "title": "mobygratis",
+  "subtitle": "Ten instrumentals, two from each of five genres",
+  "tracks": [
+    {
+      "file": "friday heretic",
+      "title": "friday heretic",
+      "artist": "mobygratis",
+      "album": "techno",
+      "cover": "friday-heretic.png"
+    },
+    {
+      "file": "obviously",
+      "title": "obviously",
+      "artist": "mobygratis",
+      "album": "techno",
+      "cover": "obviously.png"
+    },
+    {
+      "file": "drive home now",
+      "title": "drive home now",
+      "artist": "mobygratis",
+      "album": "rock",
+      "cover": "drive-home-now.png"
+    },
+    {
+      "file": "char an g",
+      "title": "char an g",
+      "artist": "mobygratis",
+      "album": "rock",
+      "cover": "char-an-g.png"
+    },
+    {
+      "file": "all simple things",
+      "title": "all simple things",
+      "artist": "mobygratis",
+      "album": "dub",
+      "cover": "all-simple-things.png"
+    },
+    {
+      "file": "bears",
+      "title": "bears",
+      "artist": "mobygratis",
+      "album": "dub",
+      "cover": "bears.png"
+    },
+    {
+      "file": "buster",
+      "title": "buster",
+      "artist": "mobygratis",
+      "album": "lofi",
+      "cover": "buster.png"
+    },
+    {
+      "file": "justices inst",
+      "title": "justices inst",
+      "artist": "mobygratis",
+      "album": "lofi",
+      "cover": "justices-inst.png"
+    },
+    {
+      "file": "long nights audio",
+      "title": "long nights audio",
+      "artist": "mobygratis",
+      "album": "breakbeat",
+      "cover": "long-nights-audio.png"
+    },
+    {
+      "file": "all cold",
+      "title": "all cold",
+      "artist": "mobygratis",
+      "album": "breakbeat",
+      "cover": "all-cold.png"
+    }
+  ]
+}
