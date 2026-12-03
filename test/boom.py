@@ -21,7 +21,7 @@ try:
         page.evaluate('window.__deck.ao(false)'); page.wait_for_timeout(1500)
         s = st(page)
         check('seven records under the artist name', s['count'] == 7 and s['showcase'] == 'BOOMTROPICS' and s['board'] == 'BOOMTROPICS', str(s['count']))
-        check('theme', s['theme'] == {'deck': cfg['theme']['deck'], 'vinyl': cfg['theme']['vinyl'], 'translucent': True, 'mat': cfg['theme']['mat'], 'counter': 'blackmarble', 'room': 'booth'}, str(s['theme']))
+        check('theme', s['theme'] == {'deck': cfg['theme']['deck'], 'vinyl': cfg['theme']['vinyl'], 'translucent': True, 'mat': cfg['theme']['mat'], 'counter': 'blackmarble', 'room': 'shelf', 'speakers': True}, str(s['theme']))
         covers = [t['cover'].split('/')[-1] for t in cfg['tracks']]
         check('all seven covers fetched', all(any(u.endswith(c) for u in got) for c in covers) and not bad, str(bad))
         page.evaluate('window.__deck.manual(true)')

@@ -25,7 +25,7 @@ try:
         page, errors = open_page(b, 1440, 900, path='/showcase-test/?design', ao=True); page.wait_for_timeout(700)
         s = st(page)
         check('showcase loads its tracks', s['count'] == 2 and s['showcase'] == 'Test Artist' and s['board'] == 'Test Artist', str(s['count']))
-        check('theme applied', s['theme'] == {'deck': '#7a1f2b', 'vinyl': '#1d4fd8', 'translucent': False, 'mat': 'stock', 'counter': 'marble', 'room': 'shelf'}, str(s['theme']))
+        check('theme applied', s['theme'] == {'deck': '#7a1f2b', 'vinyl': '#1d4fd8', 'translucent': False, 'mat': 'stock', 'counter': 'marble', 'room': 'shelf', 'speakers': False}, str(s['theme']))
         check('title and subtitle shown', page.inner_text('#brandTitle') == 'Test Artist' and page.inner_text('#brandSub').lower() == 'side project')
         check('Spotify bar button replaces the source button', page.is_visible('#barBtn') and page.is_hidden('#sourceBtn') and page.get_attribute('#barBtn', 'href') == 'https://example.com/bar/' and 'spotify listening bar' in page.inner_text('#barBtn').lower())
         check('design panel shows current settings', page.is_visible('#design') and '"counter":"marble"' in page.inner_text('#dOut'))

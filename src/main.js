@@ -12,7 +12,7 @@ import {
   coverTexture, fallbackCover, backCoverTexture, counterTexture, averageColor, PALETTES,
 } from './textures.js';
 import { Fx, MockEngine, FileEngine } from './audio.js';
-import { createBooth, BOOTH } from './booth.js';
+import { createBooth, BOOTH, COUNTER_SPK } from './booth.js';
 import * as sp from './spotify.js';
 import { DiscordSDK } from '@discord/embedded-app-sdk';
 
@@ -263,8 +263,8 @@ scene.add(shelfGroup);
 const sleeveGeo = new THREE.BoxGeometry(S, S, 0.05);
 // the listening-bar room (theme.room = 'booth'): back-lit display, booth block, speakers on stands, mixer
 const booth = createBooth({ WALL_Z, PITCH, ROW_H, S, LEAN, mConsole, mixerAt: { x: 5.85, z: 1.5 }, glow: 1.55, spill: 0.18 });
-booth.room.visible = booth.grid.visible = false;
-scene.add(booth.room);
+booth.room.visible = booth.grid.visible = booth.counter.visible = false;
+scene.add(booth.room, booth.counter);
 shelfGroup.add(booth.grid);
 let sleeves = [];   // { rec, mesh, mat, hov, slot:{pos,quat} }
 let records = [];
@@ -352,7 +352,7 @@ scene.add(handLight, handLight.target);
 // The deck is modelled in Blender (blender/build_deck.py) at real scale in metres. Each named node has its
 // origin on its pivot, so it drops straight into the matching rig group here at ten times scale.
 // ---- showcase theme: deck colour, vinyl colour, counter material ----
-const theme = { deck: '#1b1c1f', vinyl: '#070707', translucent: false, mat: 'stock', counter: 'walnut', room: 'shelf' };
+const theme = { deck: '#1b1c1f', vinyl: '#070707', translucent: false, mat: 'stock', counter: 'walnut', room: 'shelf', speakers: false };
 let plateMat = null, baseMat = null, feltMat = null, feltStock = null;
 const _deckCol = new THREE.Color();
 // Dark colours read as painted metal. Light colours read as moulded plastic: no metal, a base close to the top.
@@ -421,7 +421,8 @@ function applyTheme(t) {
   }
   paintVinyl();
   theme.room = theme.room === 'booth' ? 'booth' : 'shelf';
-  if (theme.room !== before.room || !applyTheme.done) setRoom();
+  theme.speakers = !!theme.speakers;
+  if (theme.room !== before.room || theme.speakers !== before.speakers || !applyTheme.done) setRoom();
   applyTheme.done = true;
   paintDeck();
 }
@@ -447,6 +448,7 @@ const ROOM_LIGHT = { shelf: { key: 1, hemi: 1, fill: 1, env: 1 }, booth: { key: 
 function setRoom() {
   const on = theme.room === 'booth';
   booth.room.visible = booth.grid.visible = on;
+  booth.counter.visible = !on && theme.speakers;   // shelf room: speakers stand on the counter (the booth has its own on stands)
   consoleTop.visible = !on;
   wall.material = on ? booth.wallMat : mWall;
   for (const l of ledges) l.material = on ? booth.frameMat : mWood;
@@ -665,14 +667,15 @@ function computeLayout() {
   let deckPose = portrait
     ? fitPose([V(-1.0, 0.4, 3.4), V(4.0, 0.4, 3.4), V(1.5, 0, 4.3), V(0.6, 3.5, -1.8)], 0.86, 1.08)
     : fitPose([V(-6.45, 3.3, 0.4), V(-4.0, 4.3, 0.2), V(boothOn ? 7.35 : 4.05, 0.4, 3.3), V(1.5, 0, 4.1), V(1.5, 1.0, -0.9)], 0.92, boothOn ? 1.04 : 1.07);
-  // Booth on a wide screen: both views open up to take in the speakers either side. Narrower windows stay close.
-  const wide = boothOn ? THREE.MathUtils.smoothstep(camera.aspect, 1.45, 1.75) : 0;
+  const spkOn = theme.room === 'shelf' && theme.speakers && !portrait;
+  // Speakers on a wide screen: both views open up to take them in either side. Narrower windows stay close.
+  const wide = (boothOn || spkOn) ? THREE.MathUtils.smoothstep(camera.aspect, 1.45, 1.75) : 0;
   let deckWide = null;
   if (wide > 0) {
-    const sx = BOOTH.reach;
+    const sx = boothOn ? BOOTH.reach : COUNTER_SPK.reach, sz = boothOn ? 0.1 : COUNTER_SPK.z, sTop = boothOn ? 6.9 : COUNTER_SPK.top;
     const mix = (a, b) => ({ pos: a.pos.clone().lerp(b.pos, wide), look: a.look.clone().lerp(b.look, wide), fwd: a.fwd.clone().lerp(b.fwd, wide).normalize() });
-    browse = mix(browse, fitPose([V(cx - span, top + 0.55, WALL_Z), V(cx + span, top + 0.55, WALL_Z), V(cx, 0, 5.4), V(cx - sx, 3, 0.1), V(cx + sx, 3, 0.1)], 0.5, 1.03));
-    deckWide = fitPose([V(cx - sx, 6.9, 0.1), V(cx + sx, 6.9, 0.1), V(cx - sx, 0.6, 0.1), V(1.5, 0, 4.4), V(cx, 0.4, 3.3)], 0.72, 1.03);
+    browse = mix(browse, fitPose([V(cx - span, top + 0.55, WALL_Z), V(cx + span, top + 0.55, WALL_Z), V(cx, 0, 5.4), V(cx - sx, 3, sz), V(cx + sx, 3, sz)], 0.5, 1.03));
+    deckWide = fitPose([V(cx - sx, sTop, sz), V(cx + sx, sTop, sz), V(cx - sx, 0.3, sz), V(1.5, 0, 4.4), V(cx, 0.4, 3.3)], 0.72, 1.03);
     if (wide < 1) deckWide = mix(deckPose, deckWide);
   }
   // how much of the wall the browse view shows, for scroll limits and drag scale
@@ -1333,7 +1336,7 @@ function step(dt) {
   hemi.intensity = K_HEMI * rl.hemi * (1 - 0.82 * le);
   fill.intensity = K_FILL * rl.fill * (1 - 0.35 * le);
   scene.environmentIntensity = K_ENV * rl.env * (1 - 0.6 * le);
-  if (theme.room === 'booth') { boothT += dt; booth.update(dt, boothT, readLevels(dt), 1 - 0.5 * le); }
+  if (theme.room === 'booth' || theme.speakers) { boothT += dt; booth.update(dt, boothT, readLevels(dt), 1 - 0.5 * le); }
   lampLight.visible = le > 0;
   lampLight.intensity = 8 * le * lampUp;
   lampPool.visible = le > 0;
@@ -1692,9 +1695,11 @@ async function loadShowcase(url) {
     $('dVinyl').value = theme.vinyl;
     $('dCounter').value = theme.counter;
     $('dClear').checked = !!theme.translucent;
-    const show = () => { $('dOut').textContent = JSON.stringify({ deck: theme.deck, vinyl: theme.vinyl, translucent: !!theme.translucent, mat: theme.mat, counter: theme.counter, room: theme.room }); };
+    const show = () => { $('dOut').textContent = JSON.stringify({ deck: theme.deck, vinyl: theme.vinyl, translucent: !!theme.translucent, mat: theme.mat, counter: theme.counter, room: theme.room, speakers: theme.speakers }); };
     if (theme.mat !== 'stock') $('dMat').value = theme.mat;
     $('dMat').addEventListener('input', (e) => { applyTheme({ mat: e.target.value }); show(); });
+    $('dSpk').checked = theme.speakers;
+    $('dSpk').addEventListener('change', (e) => { applyTheme({ speakers: e.target.checked }); show(); });
     $('dRoom').value = theme.room;
     $('dRoom').addEventListener('change', (e) => { applyTheme({ room: e.target.value }); show(); });
     $('dClear').addEventListener('change', (e) => { applyTheme({ translucent: e.target.checked }); show(); });

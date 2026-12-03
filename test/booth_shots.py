@@ -15,6 +15,7 @@ try:
         page, errors = open_page(b, W, H, path='/showcase/', ao=True); page.wait_for_timeout(1200)
         page.evaluate('window.__deck.manual(true); window.__deck.advance(0.5)')
         grab(page, 'wall')
+        if len(sys.argv) > 3: page.evaluate('(t) => { window.__deck.theme(JSON.parse(t)); window.__deck.advance(0.3) }', sys.argv[3]); grab(page, 'wall')
         page.evaluate('window.__deck.pick(4); window.__deck.advance(7); window.__deck.place(); window.__deck.advance(2); window.__deck.setMotor(true); window.__deck.advance(1.6); window.__deck.dropAt(0.3); window.__deck.advance(0.6)')
         grab(page, 'close')
         page.evaluate('window.__deck.advance(6)'); grab(page, 'listen')

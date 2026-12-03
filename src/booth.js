@@ -7,6 +7,8 @@ import { counterTexture, rng } from './textures.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const FLOOR_Y = -9;
 export const BOOTH = { x0: -6.9, x1: 7.9, z1: 11.4, cx: 0.5, reach: 11.9 };   // booth top extent; reach: half-width out to the speakers' outer edges
+// Speakers standing on the counter in the shelf room: offset either side of the wall's centre, and how far out they reach.
+export const COUNTER_SPK = { cx: -0.9, off: 9.25, z: 0.25, scale: 0.86, reach: 11.0, top: 5.2 };
 
 function mesh(geo, mat, cast = true, receive = true) {
   const m = new THREE.Mesh(geo, mat);
@@ -266,6 +268,23 @@ export function createBooth(C) {
     speakers.push(sp);
   }
 
+  // the same speakers standing on the counter, on isolation pads, for the shelf room
+  const counter = new THREE.Group();
+  for (const side of [-1, 1]) {
+    const sp = makeSpeaker(M);
+    const holder = new THREE.Group();
+    holder.position.set(COUNTER_SPK.cx + side * COUNTER_SPK.off, 0, COUNTER_SPK.z);
+    holder.rotation.y = -side * 0.3;
+    holder.scale.setScalar(COUNTER_SPK.scale);
+    const pad = mesh(new RoundedBoxGeometry(3.1, 0.16, 2.8, 2, 0.05), M.rubber);
+    pad.position.y = 0.08;
+    sp.g.position.y = 0.16 + sp.H / 2;
+    sp.g.rotation.x = -0.05;
+    holder.add(pad, sp.g);
+    counter.add(holder);
+    speakers.push(sp);
+  }
+
   const mixer = makeMixer(M);
   mixer.g.position.set(C.mixerAt.x, 0, C.mixerAt.z);
   room.add(mixer.g);
@@ -358,5 +377,5 @@ export function createBooth(C) {
     spill.intensity = C.spill * dimK;
   }
 
-  return { room, grid, layout, update, wallMat, frameMat: M.frame, env, mixer: mixer.g, speakers };
+  return { room, grid, counter, layout, update, wallMat, frameMat: M.frame, env, mixer: mixer.g, speakers };
 }
