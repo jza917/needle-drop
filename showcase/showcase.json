@@ -13,11 +13,94 @@
   },
   "guest": {
     "title": "mobygratis",
+    "subtitle": "Ten instrumentals, two from each of five genres",
     "theme": {
       "counter": "blackgranite",
       "wall": "concrete",
       "shelf": "walnut"
-    }
+    },
+    "tracks": [
+      {
+        "title": "friday heretic",
+        "artist": "mobygratis",
+        "album": "techno",
+        "audio": "media/gratis/friday-heretic.mp3",
+        "cover": "media/gratis/friday-heretic.png",
+        "length": 339
+      },
+      {
+        "title": "obviously",
+        "artist": "mobygratis",
+        "album": "techno",
+        "audio": "media/gratis/obviously.mp3",
+        "cover": "media/gratis/obviously.png",
+        "length": 188
+      },
+      {
+        "title": "drive home now",
+        "artist": "mobygratis",
+        "album": "rock",
+        "audio": "media/gratis/drive-home-now.mp3",
+        "cover": "media/gratis/drive-home-now.png",
+        "length": 174
+      },
+      {
+        "title": "char an g",
+        "artist": "mobygratis",
+        "album": "rock",
+        "audio": "media/gratis/char-an-g.mp3",
+        "cover": "media/gratis/char-an-g.png",
+        "length": 91
+      },
+      {
+        "title": "all simple things",
+        "artist": "mobygratis",
+        "album": "dub",
+        "audio": "media/gratis/all-simple-things.mp3",
+        "cover": "media/gratis/all-simple-things.png",
+        "length": 224
+      },
+      {
+        "title": "bears",
+        "artist": "mobygratis",
+        "album": "dub",
+        "audio": "media/gratis/bears.mp3",
+        "cover": "media/gratis/bears.png",
+        "length": 192
+      },
+      {
+        "title": "buster",
+        "artist": "mobygratis",
+        "album": "lofi",
+        "audio": "media/gratis/buster.mp3",
+        "cover": "media/gratis/buster.png",
+        "length": 233
+      },
+      {
+        "title": "justices inst",
+        "artist": "mobygratis",
+        "album": "lofi",
+        "audio": "media/gratis/justices-inst.mp3",
+        "cover": "media/gratis/justices-inst.png",
+        "length": 205
+      },
+      {
+        "title": "long nights audio",
+        "artist": "mobygratis",
+        "album": "breakbeat",
+        "audio": "media/gratis/long-nights-audio.mp3",
+        "cover": "media/gratis/long-nights-audio.png",
+        "length": 262
+      },
+      {
+        "title": "all cold",
+        "artist": "mobygratis",
+        "album": "breakbeat",
+        "audio": "media/gratis/all-cold.mp3",
+        "cover": "media/gratis/all-cold.png",
+        "length": 395
+      }
+    ]
   },
   "tracks": [
     {

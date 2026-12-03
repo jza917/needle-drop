@@ -921,6 +921,26 @@ function loadCollection(list, newMode, newEngine, name) {
 // ---------- drop-in crate: the visitor's own audio files as records ----------
 // The files never leave this computer. They play from memory, and a copy is kept in this browser's storage.
 let local = null, stash = null, localUrls = [], showcaseList = null, baseTheme = null, homeBrand = null;
+// A showcase page can host a second crate of its own (settings: guest.tracks). `side` says which one is on the wall.
+let guestList = null, side = 'home';
+const away = () => mode === 'local' || side === 'guest';
+function rememberHome() {
+  if (away()) return;
+  baseTheme = { ...theme };
+  homeBrand = { title: $('brandTitle').textContent, sub: $('brandSub').textContent, doc: document.title };
+}
+function openGuest() {
+  const g = showcase && showcase.guest;
+  if (!g || !guestList || (side === 'guest' && mode !== 'local')) return;
+  rememberHome();
+  side = 'guest';
+  loadCollection(guestList, 'showcase', mock, g.title || 'Guest crate');     // coming from a dropped-in crate, this also restores the home look first
+  applyTheme({ ...baseTheme, speakers: true, ...(g.theme || {}) });
+  $('brandTitle').textContent = g.title || 'Guest crate';
+  $('brandSub').textContent = g.subtitle || 'Records you play by hand';
+  document.title = g.title || document.title;
+  syncCrateUi();
+}
 function restoreHome() {
   if (baseTheme) applyTheme(baseTheme);
   if (homeBrand) { $('brandTitle').textContent = homeBrand.title; $('brandSub').textContent = homeBrand.sub; document.title = homeBrand.doc; }
@@ -940,17 +960,15 @@ async function openCrate(crate, { save = true } = {}) {
   const playable = list.filter((r, i) => durs[i] >= 0);
   list.forEach((r, i) => { r.dur = Math.max(0, durs[i]); });
   if (!playable.length) { urls.forEach((u) => URL.revokeObjectURL(u)); toast('None of those files could be played in this browser.'); return false; }
-  if (mode !== 'local') {
-    baseTheme = { ...theme };
-    homeBrand = { title: $('brandTitle').textContent, sub: $('brandSub').textContent, doc: document.title };
-  }
+  if (side === 'guest' && mode !== 'local') { side = 'home'; restoreHome(); } else rememberHome();
+  side = 'home';
   loadCollection(playable, 'local', mock, crate.title);     // also drops the previous crate's records
   localUrls.forEach((u) => URL.revokeObjectURL(u));
   localUrls = urls;
   local = stash = crate;
   local.count = playable.length;
   // real audio, so the speakers have something to follow; a showcase page can give its guest crate a look of its own
-  applyTheme({ ...baseTheme, speakers: true, ...((showcase && showcase.guest && showcase.guest.theme) || {}), ...(crate.theme || {}) });
+  applyTheme({ ...baseTheme, speakers: true, ...((showcase && showcase.guest && !guestList && showcase.guest.theme) || {}), ...(crate.theme || {}) });
   $('brandTitle').textContent = crate.title;
   $('brandSub').textContent = crate.subtitle || 'Your files, played from this computer';
   sp.store.set('source', 'local');
@@ -970,9 +988,12 @@ async function takeFiles(files) {
   return ok;
 }
 function leaveCrate() {
-  if (mode !== 'local') return;
+  if (!away()) return;
+  const fromGuest = mode !== 'local';
+  side = 'home';
   if (showcase) loadCollection(showcaseList && showcaseList.length ? showcaseList : DEMO, 'showcase', mock, showcase.title || 'Showcase');
   else loadCollection(DEMO, 'demo', mock);
+  if (fromGuest) restoreHome();       // a dropped-in crate is restored inside loadCollection
 }
 // On a showcase page the top bar carries a two-way switch: the page's own crate, and the visitor's.
 function syncCrateUi() {
@@ -981,6 +1002,14 @@ function syncCrateUi() {
   sw.hidden = !showcase;
   $('crateA').textContent = showcase ? (showcase.title || 'Showcase') : '';
   const guest = (showcase && showcase.guest) || {};
+  if (guestList) {      // two hosted crates: the switch just switches
+    $('crateB').textContent = guest.title || 'Guest crate';
+    $('crateB').title = '';
+    $('crateA').setAttribute('aria-pressed', String(!away()));
+    $('crateB').setAttribute('aria-pressed', String(side === 'guest' && mode !== 'local'));
+    $('crateX').hidden = mode !== 'local';
+    return;
+  }
   $('crateB').textContent = stash ? stash.title : (guest.title || 'Your crate');
   $('crateB').title = stash ? 'Play the crate you dropped in' : 'Choose audio files, or drop a folder anywhere on the page';
   $('crateA').setAttribute('aria-pressed', String(mode !== 'local'));
@@ -989,6 +1018,7 @@ function syncCrateUi() {
 }
 $('crateA').addEventListener('click', leaveCrate);
 $('crateB').addEventListener('click', () => {
+  if (guestList) { openGuest(); return; }
   if (mode === 'local') return;
   if (stash) { openCrate(stash, { save: false }); return; }
   const g = showcase && showcase.guest && showcase.guest.title;
@@ -1782,15 +1812,18 @@ async function loadShowcase(url) {
   applyTheme(cfg.theme);
   const base = new URL(url, location.href);
   const abs = (p) => (p ? new URL(p, base).href : null);
-  const list = (cfg.tracks || []).map((t, i) => {
+  const toRecords = (tracks, prefix, by) => (tracks || []).map((t, i) => {
     const d = DEMO[i % DEMO.length];
     return {
-      id: 'show' + i, title: t.title || 'Untitled', artist: t.artist || cfg.title || '', album: t.album || '',
+      id: prefix + i, title: t.title || 'Untitled', artist: t.artist || by || '', album: t.album || '',
       dur: t.length || (t.audio ? 0 : d.dur), audio: abs(t.audio), image: abs(t.cover),
       seed: hash(t.title || 'x' + i) % 100000, style: i % 7, palette: (i * 5 + 2) % 8, feel: d.feel, bpm: d.bpm, scale: d.scale,
     };
   });
+  const list = toRecords(cfg.tracks, 'show', cfg.title);
   showcaseList = list;
+  const hosted = cfg.guest && toRecords((cfg.guest.tracks || []).filter((t) => t && t.audio), 'guest', cfg.guest.title);
+  guestList = hosted && hosted.length ? hosted : null;
   loadCollection(list.length ? list : DEMO, 'showcase', mock, cfg.title || 'Showcase');
   if (cfg.title) { $('brandTitle').textContent = cfg.title; document.title = cfg.title; }
   $('brandSub').textContent = cfg.subtitle || 'Records you play by hand';
@@ -1885,7 +1918,7 @@ window.__deck = {
     needleDown, pos: +engine.pos.toFixed(3), dur: +engine.dur.toFixed(3), ended: engine.ended, ready: engine.ready,
     focus: +focus.toFixed(3), scroll: +scroll.toFixed(3), tweens: tweens.length, PHI_OUT, PHI_IN, portrait: L.portrait, rows: L.rows,
     audio: fx.ctx ? fx.ctx.state : 'none', source: !!(engine.src), engineError: engine.error, errors: pageErrors.slice(),
-    crate: local && mode === 'local' ? { title: local.title, count: local.count, saved: !!local.saved } : null, stash: stash ? stash.title : null,
+    crate: local && mode === 'local' ? { title: local.title, count: local.count, saved: !!local.saved } : null, stash: stash ? stash.title : null, side: mode === 'local' ? 'local' : side, guest: guestList ? guestList.length : 0,
     listen: +listenAmt.toFixed(3),
     levels: { l: +booth.env.l.toFixed(3), r: +booth.env.r.toFixed(3), bass: +booth.env.bass.toFixed(3), real: lvOut.real }, tapped: fileEngine.tapped,
     model: modelReady, discord: discordState, engine: engine.name, theme: { ...theme }, showcase: showcase ? showcase.title : null, inHand, flipped, tiltYaw: +tiltYaw.toFixed(3), tiltPitch: +tiltPitch.toFixed(3), lounge: loungeOn, loungeAmt: +lounge.toFixed(3), snap: +snapAmt.toFixed(3), board: collectionName,

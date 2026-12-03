@@ -33,6 +33,11 @@ try:
         b = launch(pw, proxy=False)
         ctx = b.new_context(viewport={'width': 1280, 'height': 800}); page = ctx.new_page(); errors = []
         page.on('pageerror', lambda e: errors.append(str(e))); page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+        # this suite covers a showcase whose second slot is the visitor's own files: serve the settings without the hosted guest tracks
+        def bare(route):
+            c = json.load(open(os.path.join(ROOT, 'dist', 'showcase', 'showcase.json'))); c['guest'].pop('tracks', None); c['guest'].pop('subtitle', None)
+            route.fulfill(status=200, content_type='application/json', body=json.dumps(c))
+        ctx.route('**/showcase/showcase.json', bare)
         def go(path):
             page.goto(f'http://127.0.0.1:{PORT}{path}'); page.wait_for_function('window.__deck && window.__deck.state().count > 0 && window.__deck.state().model', timeout=20000)
             page.evaluate('window.__deck.ao(false)'); page.wait_for_timeout(600)

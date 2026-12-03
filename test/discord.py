@@ -29,6 +29,16 @@ try:
         check('record plays its file from the showcase folder', s['engine'] == 'file' and 100 < s['pos'] < 108 and not s['engineError'], f"pos={s['pos']} err={s['engineError']}")
         check('covers and audio found', not bad, str(bad))
         page.screenshot(path=os.path.join(ROOT, 'shots', 'discord_showcase.png'))
+        page.evaluate('window.__deck.lift(); window.__deck.setMotor(false); window.__deck.advance(3); window.__deck.putAway && window.__deck.putAway(); window.__deck.advance(6); window.__deck.manual(false)')
+        page.click('#crateB'); page.wait_for_function('window.__deck.state().count === 10', timeout=20000); page.wait_for_timeout(2500)
+        page.evaluate('window.__deck.manual(true); window.__deck.pick(3); window.__deck.advance(7); window.__deck.place(); window.__deck.advance(1.8)')
+        page.wait_for_function('window.__deck.state().ready', timeout=20000)
+        page.evaluate('window.__deck.setMotor(true); window.__deck.advance(1.6); window.__deck.dropAt(0.5); window.__deck.advance(1.5)')
+        for _ in range(16):
+            page.wait_for_timeout(500); page.evaluate('window.__deck.advance(0.1)'); s = st(page)
+            if s['pos'] > 44: break
+        check('inside Discord the toggle opens mobygratis and its files play', s['side'] == 'guest' and s['title'] == 'char an g' and s['engine'] == 'file' and 44 < s['pos'] < 56 and not s['engineError'] and not bad, f"pos={s['pos']} err={s['engineError']} {bad}")
+        page.screenshot(path=os.path.join(ROOT, 'shots', 'discord_gratis.png'))
         # the app's Root Mapping pointed straight at the showcase folder
         p3 = b.new_context(viewport={'width': 1280, 'height': 800}).new_page(); e3 = []
         p3.on('console', lambda m: e3.append(m.text) if m.type == 'error' else None); p3.on('pageerror', lambda e: e3.append(str(e)))

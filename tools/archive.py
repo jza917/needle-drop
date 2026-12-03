@@ -26,7 +26,7 @@ def save(site, m):
 def repoint(settings_bytes):
     """Showcase settings inside a snapshot: media stays in the live folder, three levels up."""
     cfg = json.loads(settings_bytes)
-    for t in cfg.get('tracks', []):
+    for t in cfg.get('tracks', []) + ((cfg.get('guest') or {}).get('tracks') or []):
         for k in ('audio', 'cover', 'image'):
             if isinstance(t.get(k), str) and not re.match(r'^(https?:)?/', t[k]) and not t[k].startswith('../'):
                 t[k] = '../../../showcase/' + t[k]

@@ -1,45 +1,82 @@
-# The mobygratis crate folder: covers and crate.json line up with downloaded files whatever the site names them.
-import sys, wave, struct, math, shutil, glob; sys.path.insert(0, __file__.rsplit('/',1)[0])
+# The mobygratis crate as shipped: hosted beside BOOMTROPICS, switched with the toggle, no file picking.
+import sys; sys.path.insert(0, __file__.rsplit('/',1)[0])
 from common import *
 import rangeserver
 ok = True
 def check(name, cond, extra=''):
     global ok
     print(('PASS ' if cond else 'FAIL ') + name, extra); ok = ok and bool(cond)
-SRC = os.path.join(ROOT, 'crates', 'mobygratis'); T = '/tmp/gratis-test'; shutil.rmtree(T, ignore_errors=True); shutil.copytree(SRC, T)
-cfg = json.load(open(os.path.join(T, 'crate.json')))
-styles = [lambda t: t + '.wav', lambda t: t.replace(' ', '_') + '.wav', lambda t: 'mobygratis - ' + t + '.wav', lambda t: t.title().replace(' ', '') + '.wav', lambda t: t.replace(' ', '-') + ' (1).wav']
-for i, t in enumerate(cfg['tracks']):
-    w = wave.open(os.path.join(T, styles[i % len(styles)](t['title'])), 'w'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000)
-    w.writeframes(b''.join(struct.pack('<h', int(8000 * math.sin(i + j / (6 + i)))) for j in range(8000 * (5 + i)))); w.close()
-FILES = sorted(glob.glob(os.path.join(T, '*')))
+cfg = json.load(open(os.path.join(ROOT, 'dist', 'showcase', 'showcase.json'))); G = cfg['guest']
 srv = rangeserver.start(os.path.join(ROOT, 'dist'), PORT)
 try:
     with sync_playwright() as pw:
         b = launch(pw, proxy=False)
-        page, errors = open_page(b, 1600, 900, path='/showcase/'); page.wait_for_timeout(600)
-        page.set_input_files('#crateInput', FILES)
-        try: page.wait_for_function('window.__deck.state().mode === "local"', timeout=30000)
-        except Exception: print('DBG', page.inner_text('#toast'), st(page)['mode'], st(page)['errors'], errors)
-        page.wait_for_timeout(1500)
-        s = st(page)
-        check('ten records, crate named mobygratis', s['count'] == 10 and s['crate']['title'] == 'mobygratis' and 'Not found' not in page.inner_text('#toast'), page.inner_text('#toast'))
-        check('toggle reads BOOMTROPICS / mobygratis', page.inner_text('#crateA').lower() == 'boomtropics' and page.inner_text('#crateB').lower() == 'mobygratis')
-        got = page.evaluate('(() => { const d = window.__deck, out = []; d.manual(true); for (let i = 0; i < 10; i++) { d.pick(i); d.advance(7); const s = d.state(); out.push([s.title, Math.round(s.dur)]); } d.putAway && d.putAway(); d.advance(6); d.manual(false); return out })()')
-        check('records in genre order with the right files', [g[0] for g in got] == [t['title'] for t in cfg['tracks']] and [g[1] for g in got] == [5 + i for i in range(10)], str(got))
-        th = st(page)['theme']
-        check('mobygratis look: black granite counter, light concrete wall, walnut shelves', th['counter'] == 'blackgranite' and th['wall'] == 'concrete' and th['shelf'] == 'walnut' and th['speakers'] is True, str(th))
-        look = page.evaluate('(() => { const d = window.__deck; return d.look ? d.look() : null })()')
-        check('materials really changed on the wall, shelves and counter', look and look['wall'] != look['wall0'] and look['shelf'] != look['shelf0'], str(look))
-        covers = page.evaluate('performance.getEntriesByType("resource").filter(r => r.name.startsWith("blob:")).length')
-        page.evaluate('window.__deck.ao(true); window.__deck.manual(true); window.__deck.view(0); window.__deck.advance(3)'); shot(page, 'gratis_wall')
-        page.evaluate('window.__deck.manual(false)'); page.click('#crateA'); page.wait_for_function('window.__deck.state().mode === "showcase"', timeout=30000); page.wait_for_timeout(800)
-        th = st(page)['theme']; look2 = page.evaluate('window.__deck.look()')
-        check('back on BOOMTROPICS the room is its own again', th['counter'] == 'blackmarble' and th['wall'] == 'plaster' and th['shelf'] == 'stock' and look2['wall'] == look2['wall0'] and look2['shelf'] == look2['shelf0'], str(th))
-        check('the mobygratis slot keeps its name', page.inner_text('#crateB').lower() == 'mobygratis')
-        page.click('#crateB'); page.wait_for_function('window.__deck.state().mode === "local"', timeout=30000); page.wait_for_timeout(800)
-        check('and back again', st(page)['theme']['wall'] == 'concrete' and st(page)['count'] == 10)
-        check('no errors', not errors and not st(page)['errors'], str(errors + st(page)['errors']))
+        ctx = b.new_context(viewport={'width': 1280, 'height': 800}); page = ctx.new_page()
+        errors, bad, got, choosers = [], [], [], []
+        page.on('pageerror', lambda e: errors.append('pageerror: ' + str(e)))
+        page.on('console', lambda m: errors.append('console: ' + m.text) if m.type == 'error' else None)
+        page.on('response', lambda r: (got.append(r.url), bad.append((r.status, r.url)) if r.status >= 400 else None))
+        page.on('filechooser', lambda f: choosers.append(1))
+        page.goto(f'http://127.0.0.1:{PORT}/showcase/')
+        page.wait_for_function('window.__deck && window.__deck.state().count > 0 && window.__deck.state().model', timeout=20000)
+        page.evaluate('window.__deck.ao(false)'); page.wait_for_timeout(1200)
+        s = st(page); base = dict(s['theme'])
+        check('opens on BOOMTROPICS with a mobygratis slot', s['count'] == 7 and s['side'] == 'home' and s['guest'] == 10 and page.inner_text('#crateA').lower() == 'boomtropics' and page.inner_text('#crateB').lower() == 'mobygratis'
+              and page.get_attribute('#crateA', 'aria-pressed') == 'true' and page.get_attribute('#crateB', 'aria-pressed') == 'false' and page.is_hidden('#crateX'))
+        page.click('#crateB'); page.wait_for_function('window.__deck.state().count === 10', timeout=20000); page.wait_for_timeout(2500)
+        s = st(page); th = s['theme']
+        check('one click: ten mobygratis records, no file picker', s['side'] == 'guest' and s['board'] == 'mobygratis' and not choosers and page.inner_text('#brandTitle') == 'mobygratis' and page.title() == 'mobygratis'
+              and page.inner_text('#brandSub').lower() == G['subtitle'].lower() and page.get_attribute('#crateB', 'aria-pressed') == 'true' and page.get_attribute('#crateA', 'aria-pressed') == 'false' and page.is_hidden('#crateX'), f"{s['side']} {s['board']} {choosers}")
+        check('mobygratis look: black granite, light concrete, walnut; deck and vinyl kept', th['counter'] == 'blackgranite' and th['wall'] == 'concrete' and th['shelf'] == 'walnut' and th['speakers'] is True and th['deck'] == base['deck'] and th['vinyl'] == base['vinyl'], str(th))
+        covers = [t['cover'].split('/')[-1] for t in G['tracks']]
+        check('all ten covers fetched from the showcase folder', all(any(u.endswith('/showcase/media/gratis/' + c) for u in got) for c in covers) and not bad, str(bad))
+        page.evaluate('window.__deck.manual(true)')
+        for i, t in enumerate(G['tracks']):
+            page.evaluate(f'window.__deck.pick({i}); window.__deck.advance(7); window.__deck.place(); window.__deck.advance(1.8)')
+            page.wait_for_function('window.__deck.state().ready', timeout=20000)
+            page.evaluate('window.__deck.advance(0.05)'); s = st(page)
+            good = s['engine'] == 'file' and s['title'] == t['title'] and s['recState'] == 'platter' and abs(s['dur'] - t['length']) < 1.5
+            page.evaluate('window.__deck.setMotor(true); window.__deck.advance(1.6); window.__deck.dropAt(0.6); window.__deck.advance(1.5)')
+            a = c = st(page)
+            for _ in range(16):
+                page.wait_for_timeout(500); page.evaluate('window.__deck.advance(0.1)'); a = st(page)
+                if a['pos'] > 0.6 * t['length'] - 1: break
+            page.wait_for_timeout(1000); page.evaluate('window.__deck.advance(0.1)'); c = st(page)
+            want = 0.6 * t['length']
+            check(f"{t['title']}: plays its own file from the needle drop", good and want - 1 < a['pos'] < want + 8 and 0.5 < c['pos'] - a['pos'] < 2.6 and not c['engineError'],
+                  f"title={s['title']} dur={s['dur']} want~{want:.0f} pos={a['pos']}->{c['pos']} err={c['engineError']}")
+            page.evaluate('window.__deck.lift(); window.__deck.setMotor(false); window.__deck.advance(3)')
+        page.evaluate('window.__deck.putAway && window.__deck.putAway(); window.__deck.advance(6); window.__deck.manual(false)')
+        page.click('#crateA'); page.wait_for_function('window.__deck.state().count === 7', timeout=20000); page.wait_for_timeout(800); s = st(page)
+        check('back to BOOMTROPICS with its own room and title', s['side'] == 'home' and s['theme'] == base and page.inner_text('#brandTitle') == 'BOOMTROPICS' and page.title() == 'BOOMTROPICS' and s['board'] == 'BOOMTROPICS', str(s['theme']))
+        page.click('#crateB'); page.wait_for_function('window.__deck.state().count === 10', timeout=20000); page.wait_for_timeout(600)
+        # a visitor can still drop files of their own on top; both hosted crates stay one click away
+        page.evaluate('''() => {
+          const sr = 8000, n = sr * 4, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+          w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+          for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, 8000 * Math.sin(i / 9), true);
+          const dt = new DataTransfer(); dt.items.add(new File([buf], 'mine.wav', { type: 'audio/wav' }));
+          window.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+        }''')
+        page.wait_for_function('window.__deck.state().mode === "local"', timeout=20000); page.wait_for_timeout(600); s = st(page)
+        check('dropped files open over the guest crate in the home room', s['side'] == 'local' and s['count'] == 1 and s['theme']['counter'] == base['counter'] and s['theme']['wall'] == 'plaster'
+              and page.get_attribute('#crateA', 'aria-pressed') == 'false' and page.get_attribute('#crateB', 'aria-pressed') == 'false' and page.is_visible('#crateX'), str(s['theme']))
+        page.click('#crateB'); page.wait_for_function('window.__deck.state().count === 10', timeout=20000); page.wait_for_timeout(600); s = st(page)
+        check('from dropped files straight to mobygratis', s['side'] == 'guest' and s['theme']['wall'] == 'concrete' and page.inner_text('#brandTitle') == 'mobygratis')
+        page.click('#crateA'); page.wait_for_function('window.__deck.state().count === 7', timeout=20000); page.wait_for_timeout(600); s = st(page)
+        check('and home again, untouched', s['side'] == 'home' and s['theme'] == base and page.inner_text('#brandTitle') == 'BOOMTROPICS')
+        page.reload(); page.wait_for_function('window.__deck && window.__deck.state().count > 0 && window.__deck.state().model', timeout=20000); page.wait_for_timeout(800)
+        check('a reload opens on BOOMTROPICS', st(page)['count'] == 7 and st(page)['side'] == 'home')
+        errs = errors + st(page)['errors']
+        check('no page errors, nothing missing, never a file picker', not errs and not bad and not choosers, str(errs) + str(bad))
+        ctx.close()
+        # phone
+        ctx = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, has_touch=True); page = ctx.new_page()
+        page.goto(f'http://127.0.0.1:{PORT}/showcase/'); page.wait_for_function('window.__deck && window.__deck.state().count > 0 && window.__deck.state().model', timeout=30000)
+        page.evaluate('window.__deck.ao(false)'); page.tap('#crateB'); page.wait_for_function('window.__deck.state().count === 10', timeout=20000); page.wait_for_timeout(1500)
+        bx = page.locator('#crates').bounding_box()
+        check('phone: tap switches crates, toggle inside the screen', st(page)['side'] == 'guest' and bx['x'] >= 0 and bx['x'] + bx['width'] <= 390, str(bx))
+        shot(page, 'gratis_phone')
         b.close()
 finally:
     srv.shutdown()
