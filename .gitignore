@@ -1,0 +1,10 @@
+node_modules/
+dist/
+shots/
+out/
+local/
+personal/
+site/
+__pycache__/
+# audio and covers live on the site branch (gh-pages) under showcase/media
+showcase/media/
