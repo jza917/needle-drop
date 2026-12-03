@@ -8,7 +8,8 @@
     "translucent": true,
     "counter": "blackmarble",
     "mat": "#2f3033",
-    "room": "booth"
+    "room": "shelf",
+    "speakers": true
   },
   "tracks": [
     {
