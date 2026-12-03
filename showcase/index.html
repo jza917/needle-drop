@@ -92,7 +92,7 @@
     border-radius: 10px; padding: 10px 14px; max-width: min(520px, 90vw); display: none; text-transform: none; letter-spacing: 0.02em; line-height: 1.5; }
   #toast.on { display: block; }
 
-  #panel { top: 62px; right: 20px; width: min(400px, calc(100vw - 40px)); max-height: calc(100vh - 90px); overflow: auto;
+  #panel { top: 62px; right: 20px; width: min(400px, calc(100vw - 40px)); max-height: calc(100vh - 140px); overflow: auto;   /* stops above the view button */
     background: rgba(16, 22, 20, 0.94); border: 1px solid var(--faint); border-radius: 14px; padding: 18px; display: none;
     backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); line-height: 1.55; letter-spacing: 0.02em; }
   #panel.on { display: block; }
@@ -135,7 +135,7 @@
     body.showcase #top { top: 48px; left: 16px; right: auto; }
     body.showcase #view { top: 88px; }
     #view button { padding: 7px 12px; }
-    #panel { top: 92px; right: 12px; width: calc(100vw - 24px); }
+    #panel { top: 92px; right: 12px; width: calc(100vw - 24px); max-height: calc(100vh - 110px); }
     #peek { display: none; }
   }
 </style>
