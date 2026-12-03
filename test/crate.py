@@ -38,13 +38,13 @@ try:
             page.evaluate('window.__deck.ao(false)'); page.wait_for_timeout(600)
         # ---- showcase page: the toggle ----
         go('/showcase/'); s = st(page); base = dict(s['theme'])
-        check('toggle shows the showcase and an empty slot', page.is_visible('#crates') and page.inner_text('#crateA').lower() == 'boomtropics' and page.inner_text('#crateB').lower() == 'your crate'
+        check('toggle shows the showcase and an empty slot', page.is_visible('#crates') and page.inner_text('#crateA').lower() == 'boomtropics' and page.inner_text('#crateB').lower() == 'mobygratis'
               and page.get_attribute('#crateA', 'aria-pressed') == 'true' and page.is_hidden('#crateX'))
         page.set_input_files('#crateInput', FILES); page.wait_for_function('window.__deck.state().mode === "local"', timeout=15000); page.wait_for_timeout(500); s = st(page)
         check('files become a crate', s['count'] == 3 and s['crate']['title'] == 'Test Crate' and s['board'] == 'Test Crate' and page.inner_text('#brandTitle') == 'Test Crate', str(s['crate']))
         check('toast says where the files are and what was missing', 'stay on this computer' in page.inner_text('#toast') and 'gone.mp3' in page.inner_text('#toast'), page.inner_text('#toast'))
         check('toggle now on the crate', page.get_attribute('#crateB', 'aria-pressed') == 'true' and page.inner_text('#crateB').lower() == 'test crate' and page.is_visible('#crateX'))
-        check('speakers on for real audio, rest of the look kept', s['theme']['speakers'] is True and s['theme']['vinyl'] == base['vinyl'] and s['theme']['counter'] == base['counter'])
+        check('speakers on for real audio, deck and vinyl kept, guest room applied', s['theme']['speakers'] is True and s['theme']['vinyl'] == base['vinyl'] and s['theme']['deck'] == base['deck'] and s['theme']['counter'] == 'blackgranite' and s['theme']['wall'] == 'concrete' and s['theme']['shelf'] == 'walnut', str(s['theme']))
         shot(page, 'crate_showcase')
         play_check(page, 'settings order and names: first record is the one crate.json lists', 'See')
         info = page.evaluate('(() => { const d = window.__deck; const out = []; for (let i = 0; i < 3; i++) { d.inspect(i); out.push(d.state().hint); d.putBack(); } return out })()')
@@ -63,7 +63,7 @@ try:
         check('names from crate.json, the file name, and tags', titles == ['See', 'a side', 'Tagged Tune'], str(titles))
         # ---- forget ----
         page.click('#crateX'); page.wait_for_function('window.__deck.state().mode === "showcase"', timeout=8000); page.wait_for_timeout(400)
-        go('/showcase/'); check('forgotten crate is gone after a reload', st(page)['stash'] is None and page.inner_text('#crateB').lower() == 'your crate')
+        go('/showcase/'); check('forgotten crate is gone after a reload', st(page)['stash'] is None and page.inner_text('#crateB').lower() == 'mobygratis')
         # ---- dropping onto the page ----
         page.evaluate('''() => {
           const sr = 8000, n = sr * 6, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));

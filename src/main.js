@@ -9,7 +9,7 @@ import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import deckGlb from './deck.glb';
 import {
   hash, woodTexture, wallTexture, grooveTextures, sheenTexture, labelTexture,
-  coverTexture, fallbackCover, backCoverTexture, counterTexture, averageColor, PALETTES,
+  coverTexture, fallbackCover, backCoverTexture, counterTexture, concreteWallTexture, averageColor, PALETTES,
 } from './textures.js';
 import { Fx, MockEngine, FileEngine } from './audio.js';
 import { createBooth, BOOTH, COUNTER_SPK } from './booth.js';
@@ -353,7 +353,7 @@ scene.add(handLight, handLight.target);
 // The deck is modelled in Blender (blender/build_deck.py) at real scale in metres. Each named node has its
 // origin on its pivot, so it drops straight into the matching rig group here at ten times scale.
 // ---- showcase theme: deck colour, vinyl colour, counter material ----
-const theme = { deck: '#1b1c1f', vinyl: '#070707', translucent: false, mat: 'stock', counter: 'walnut', room: 'shelf', speakers: false };
+const theme = { deck: '#1b1c1f', vinyl: '#070707', translucent: false, mat: 'stock', counter: 'walnut', room: 'shelf', speakers: false, wall: 'plaster', shelf: 'stock' };
 let plateMat = null, baseMat = null, feltMat = null, feltStock = null;
 const _deckCol = new THREE.Color();
 // Dark colours read as painted metal. Light colours read as moulded plastic: no metal, a base close to the top.
@@ -399,6 +399,7 @@ function paintVinyl() {
   const c = _deckCol.set(theme.vinyl), lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
   landing.material.color.set(lum < 0.03 ? 0xff7a3c : lum > 0.5 ? 0x1b1b1d : 0xfff3df);
 }
+const WALLS = { plaster: mWall.map }, SHELVES = { stock: mWood.map };
 function applyTheme(t) {
   const before = { ...theme };
   Object.assign(theme, t || {});
@@ -421,6 +422,21 @@ function applyTheme(t) {
     mVinylSide.color.set(theme.vinyl).multiplyScalar(0.8);
   }
   paintVinyl();
+  // back wall and shelves (shelf room)
+  theme.wall = theme.wall === 'concrete' ? 'concrete' : 'plaster';
+  theme.shelf = ['walnut', 'oak'].includes(theme.shelf) ? theme.shelf : 'stock';
+  if (theme.wall !== before.wall) {
+    WALLS[theme.wall] = WALLS[theme.wall] || concreteWallTexture();
+    mWall.map = WALLS[theme.wall];
+    mWall.roughness = theme.wall === 'concrete' ? 0.9 : 0.96;
+    mWall.needsUpdate = true;
+    document.body.classList.toggle('lightwall', theme.wall === 'concrete');
+  }
+  if (theme.shelf !== before.shelf) {
+    SHELVES[theme.shelf] = SHELVES[theme.shelf] || (theme.shelf === 'walnut' ? woodTexture(31, '#4a3020', '#22140b', '#6e4a2e') : woodTexture(23, '#b48d5c', '#8d6c42', '#d8b888'));
+    mWood.map = SHELVES[theme.shelf];
+    mWood.needsUpdate = true;
+  }
   theme.room = theme.room === 'booth' ? 'booth' : 'shelf';
   theme.speakers = !!theme.speakers;
   if (theme.room !== before.room || theme.speakers !== before.speakers || !applyTheme.done) setRoom();
@@ -933,7 +949,8 @@ async function openCrate(crate, { save = true } = {}) {
   localUrls = urls;
   local = stash = crate;
   local.count = playable.length;
-  applyTheme({ ...baseTheme, speakers: true, ...(crate.theme || {}) });   // real audio, so the speakers have something to follow
+  // real audio, so the speakers have something to follow; a showcase page can give its guest crate a look of its own
+  applyTheme({ ...baseTheme, speakers: true, ...((showcase && showcase.guest && showcase.guest.theme) || {}), ...(crate.theme || {}) });
   $('brandTitle').textContent = crate.title;
   $('brandSub').textContent = crate.subtitle || 'Your files, played from this computer';
   sp.store.set('source', 'local');
@@ -963,14 +980,21 @@ function syncCrateUi() {
   if (!sw) return;
   sw.hidden = !showcase;
   $('crateA').textContent = showcase ? (showcase.title || 'Showcase') : '';
-  $('crateB').textContent = stash ? stash.title : 'Your crate';
+  const guest = (showcase && showcase.guest) || {};
+  $('crateB').textContent = stash ? stash.title : (guest.title || 'Your crate');
   $('crateB').title = stash ? 'Play the crate you dropped in' : 'Choose audio files, or drop a folder anywhere on the page';
   $('crateA').setAttribute('aria-pressed', String(mode !== 'local'));
   $('crateB').setAttribute('aria-pressed', String(mode === 'local'));
   $('crateX').hidden = !stash;
 }
 $('crateA').addEventListener('click', leaveCrate);
-$('crateB').addEventListener('click', () => { if (mode === 'local') return; if (stash) openCrate(stash, { save: false }); else $('crateInput').click(); });
+$('crateB').addEventListener('click', () => {
+  if (mode === 'local') return;
+  if (stash) { openCrate(stash, { save: false }); return; }
+  const g = showcase && showcase.guest && showcase.guest.title;
+  toast(g ? `Choose the files in your ${g} crate folder, or drop the folder anywhere on the page. They stay on this computer.` : 'Choose audio files, or drop a folder anywhere on the page. They stay on this computer.');
+  $('crateInput').click();
+});
 $('crateX').addEventListener('click', () => { leaveCrate(); forgetCrate(); localUrls.forEach((u) => URL.revokeObjectURL(u)); localUrls = []; local = stash = null; syncCrateUi(); toast('Crate forgotten. Your files are untouched.'); });
 $('ownFilesBtn').addEventListener('click', () => $('crateInput').click());
 $('crateInput').addEventListener('change', (e) => { const f = [...e.target.files]; f.forEach((x) => { x.relPath = x.webkitRelativePath || x.name; }); e.target.value = ''; if (f.length) takeFiles(f); });
@@ -1784,11 +1808,15 @@ async function loadShowcase(url) {
     $('dVinyl').value = theme.vinyl;
     $('dCounter').value = theme.counter;
     $('dClear').checked = !!theme.translucent;
-    const show = () => { $('dOut').textContent = JSON.stringify({ deck: theme.deck, vinyl: theme.vinyl, translucent: !!theme.translucent, mat: theme.mat, counter: theme.counter, room: theme.room, speakers: theme.speakers }); };
+    const show = () => { $('dOut').textContent = JSON.stringify({ deck: theme.deck, vinyl: theme.vinyl, translucent: !!theme.translucent, mat: theme.mat, counter: theme.counter, room: theme.room, speakers: theme.speakers, wall: theme.wall, shelf: theme.shelf }); };
     if (theme.mat !== 'stock') $('dMat').value = theme.mat;
     $('dMat').addEventListener('input', (e) => { applyTheme({ mat: e.target.value }); show(); });
     $('dSpk').checked = theme.speakers;
     $('dSpk').addEventListener('change', (e) => { applyTheme({ speakers: e.target.checked }); show(); });
+    $('dWall').value = theme.wall;
+    $('dWall').addEventListener('change', (e) => { applyTheme({ wall: e.target.value }); show(); });
+    $('dShelf').value = theme.shelf;
+    $('dShelf').addEventListener('change', (e) => { applyTheme({ shelf: e.target.value }); show(); });
     $('dRoom').value = theme.room;
     $('dRoom').addEventListener('change', (e) => { applyTheme({ room: e.target.value }); show(); });
     $('dClear').addEventListener('change', (e) => { applyTheme({ translucent: e.target.checked }); show(); });
@@ -1866,6 +1894,7 @@ window.__deck = {
   }),
   manual: (on) => { manual = on; },
   theme: (t) => { applyTheme(t); return { ...theme }; },
+  look: () => ({ wall: mWall.map.uuid, wall0: WALLS.plaster.uuid, shelf: mWood.map.uuid, shelf0: SHELVES.stock.uuid, counter: mConsole.map.uuid, wallOnScene: wall.material === mWall, ledges: ledges.every((l) => l.material === mWood) }),
   el: () => fileEngine.el,
   advance: (sec, dt = 1 / 60) => { const n = Math.round(sec / dt); for (let i = 0; i < n; i++) step(dt); render(); },
   screen: (what, arg) => {

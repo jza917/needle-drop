@@ -11,6 +11,14 @@
     "room": "shelf",
     "speakers": true
   },
+  "guest": {
+    "title": "mobygratis",
+    "theme": {
+      "counter": "blackgranite",
+      "wall": "concrete",
+      "shelf": "walnut"
+    }
+  },
   "tracks": [
     {
       "title": "BOOMbahton",

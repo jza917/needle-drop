@@ -89,6 +89,44 @@ export function wallTexture(seed, base = '#263a33') {
   return tex(c, { repeat: [10, 5] });
 }
 
+// Light cast concrete for the back wall: soft mottling, faint pour lines, and formwork seams at the tile edges.
+export function concreteWallTexture() {
+  const w = 1024, h = 512, c = canvas(w, h), ctx = c.getContext('2d'), r = rng(404);
+  ctx.fillStyle = '#b3b0a8';
+  ctx.fillRect(0, 0, w, h);
+  for (let i = 0; i < 260; i++) {
+    const v = r() < 0.5 ? 20 : 245, x = r() * w, y = r() * h, d = 20 + r() * 110;
+    ctx.fillStyle = `rgba(${v},${v},${v - 6},${r() * 0.035})`;
+    for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) {
+      ctx.beginPath();
+      ctx.ellipse(x + ox, y + oy, d, d * (0.3 + r() * 0.5), 0, 0, 6.2832);
+      ctx.fill();
+    }
+  }
+  for (let i = 0; i < 9; i++) {                      // pour lines
+    ctx.fillStyle = `rgba(60,58,52,${0.02 + r() * 0.035})`;
+    ctx.fillRect(0, r() * h, w, 1 + r() * 2);
+  }
+  for (let i = 0; i < 1500; i++) {                   // pinholes
+    ctx.fillStyle = `rgba(40,38,34,${0.08 + r() * 0.2})`;
+    ctx.beginPath();
+    ctx.arc(r() * w, r() * h, 0.4 + r() * 1.1, 0, 6.2832);
+    ctx.fill();
+  }
+  grain(ctx, w, h, r, 0.05, 9000);
+  ctx.fillStyle = 'rgba(40,38,34,0.32)';             // seams: the tile edges become panel joints
+  ctx.fillRect(0, 0, w, 2); ctx.fillRect(0, 0, 2, h);
+  ctx.fillStyle = 'rgba(255,255,250,0.10)';
+  ctx.fillRect(0, 2, w, 1); ctx.fillRect(2, 0, 1, h);
+  for (const [x, y] of [[70, 60], [w - 70, 60], [70, h - 60], [w - 70, h - 60]]) {   // tie holes
+    ctx.fillStyle = 'rgba(30,28,25,0.4)';
+    ctx.beginPath(); ctx.arc(x, y, 4.5, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,250,0.12)';
+    ctx.beginPath(); ctx.arc(x + 1, y + 1, 4.5, 0.2, 2.2); ctx.fill();
+  }
+  return tex(c, { repeat: [10, 5] });
+}
+
 // Vinyl surface. Disc radius 1.5 maps to 512 px.
 export function grooveTextures(base = '#070707') {
   const s = 1024, c = canvas(s, s), ctx = c.getContext('2d'), r = rng(77);
@@ -540,6 +578,29 @@ export function counterTexture(kind = 'walnut') {
     for (let i = 0; i < 5; i++) vein(r() * w, r() * h, r() * 6.28, 16 + (r() * 20 | 0), 1.1, `rgba(214,170,96,${0.22 + r() * 0.25})`, false);
     grain(ctx, w, h, r, 0.03, 3000);
     return { map: tex(c, { repeat: [6, 1.4] }), roughness: 0.16, metalness: 0 };
+  }
+  if (kind === 'blackgranite') {
+    const w = 2048, h = 1024, c = canvas(w, h), ctx = c.getContext('2d'), r = rng(613);
+    ctx.fillStyle = '#0d0e10';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 90; i++) {                    // slow tonal drift under the speckle
+      const x = r() * w, y = r() * h, d = 30 + r() * 120;
+      ctx.fillStyle = `rgba(90,94,104,${r() * 0.03})`;
+      for (const ox of [-w, 0, w]) { ctx.beginPath(); ctx.ellipse(x + ox, y, d, d * (0.4 + r() * 0.5), r() * 3.14, 0, 6.2832); ctx.fill(); }
+    }
+    const fleck = (n, col, a0, a1, s0, s1) => {
+      for (let i = 0; i < n; i++) {
+        const x = r() * w, y = r() * h, d = s0 + r() * (s1 - s0);
+        ctx.fillStyle = `rgba(${col},${a0 + r() * (a1 - a0)})`;
+        for (const ox of [-w, 0, w]) { ctx.beginPath(); ctx.ellipse(x + ox, y, d, d * (0.45 + r() * 0.55), r() * 3.14, 0, 6.2832); ctx.fill(); }
+      }
+    };
+    fleck(30000, '78,82,90', 0.14, 0.42, 0.7, 2.4);    // grey grains, the body of the stone
+    fleck(9000, '34,36,42', 0.3, 0.7, 1.4, 4.2);       // darker crystals
+    fleck(9000, '150,154,162', 0.14, 0.45, 0.5, 1.5);  // pale quartz
+    fleck(1400, '128,108,84', 0.16, 0.4, 0.8, 2.2);    // a little warm feldspar
+    fleck(700, '226,230,238', 0.45, 0.85, 0.45, 1.0);  // mica glints
+    return { map: tex(c, { repeat: [7, 1.65] }), roughness: 0.14, metalness: 0 };
   }
   if (kind === 'oak') return { map: woodTexture(23, '#b48d5c', '#8d6c42', '#d8b888', [7, 2]), roughness: 0.6, metalness: 0 };
   if (kind === 'marble' || kind === 'concrete') {

@@ -35,6 +35,9 @@
   #brand { top: 20px; left: 24px; }
   #brand h1 { font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 30px; line-height: 1; margin: 0; letter-spacing: 0; }
   #brand p { margin: 6px 0 0; color: var(--dim); text-transform: uppercase; font-size: 10px; letter-spacing: 0.14em; }
+  /* a pale back wall needs the title to carry its own contrast */
+  body.lightwall #brand h1 { text-shadow: 0 1px 2px rgba(0,0,0,0.55), 0 0 18px rgba(0,0,0,0.5); }
+  body.lightwall #brand p { color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.7), 0 0 12px rgba(0,0,0,0.6); }
 
   #top { top: 18px; right: 20px; display: flex; gap: 8px; align-items: center; }
   button, .btn { font: inherit; color: var(--cream); background: rgba(13, 18, 17, 0.62); border: 1px solid var(--faint);
@@ -175,7 +178,11 @@
   <label for="dClear">Translucent</label><input type="checkbox" id="dClear">
   <label for="dMat">Slip mat</label><input type="color" id="dMat" value="#b0531f">
   <label for="dCounter">Counter</label>
-  <select id="dCounter"><option value="walnut">Walnut</option><option value="oak">Oak</option><option value="marble">Marble</option><option value="blackmarble">Black marble</option><option value="concrete">Concrete</option></select>
+  <select id="dCounter"><option value="walnut">Walnut</option><option value="oak">Oak</option><option value="marble">Marble</option><option value="blackmarble">Black marble</option><option value="blackgranite">Black granite</option><option value="concrete">Concrete</option></select>
+  <label for="dWall">Back wall</label>
+  <select id="dWall"><option value="plaster">Green plaster</option><option value="concrete">Light concrete</option></select>
+  <label for="dShelf">Wall shelves</label>
+  <select id="dShelf"><option value="stock">Stock</option><option value="walnut">Walnut</option><option value="oak">Oak</option></select>
   <label for="dRoom">Room</label>
   <select id="dRoom"><option value="shelf">Shelf</option><option value="booth">Booth</option></select>
   <label for="dSpk">Speakers on the counter</label><input type="checkbox" id="dSpk">
