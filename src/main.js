@@ -206,6 +206,7 @@ const mHit = new THREE.MeshBasicMaterial({ visible: false });
 const grooves = grooveTextures();
 const mVinyl = new THREE.MeshStandardMaterial({ color: 0xffffff, map: grooves.map, bumpMap: grooves.bump, bumpScale: 0.6, roughness: 0.28, metalness: 0.1, envMapIntensity: 1.6 });
 const mVinylSide = new THREE.MeshStandardMaterial({ color: 0x080808, roughness: 0.3 });
+const mHandVinyl = mVinyl.clone(), mHandSide = mVinylSide.clone();     // the record peeking from a sleeve held in the hand
 
 function mesh(geo, mat, cast = true, receive = true) {
   const m = new THREE.Mesh(geo, mat);
@@ -381,46 +382,52 @@ function paintDeck() {
     else matMark.material.color.copy(c).multiplyScalar(0.3);
   }
 }
-// Translucent vinyl: you see a little of what is under it, and it carries its own colour when lit.
-// What is pressed into the record now: the record's own colour when its settings give one, else the theme's.
-let vinylCol = '#070707', recVinyl = null;
+// Two records can be out at once: one on the stand or platter, one held up for a look. Each is pressed in
+// its own colour when its settings give one, else the theme's.
+let vinylCol = '#070707', recVinyl = null;      // on the stand or platter
+let handCol = '#070707', handVinyl = null;      // peeking from the sleeve in the hand
 const GROOVES = new Map([[vinylCol, grooves]]);
-function setVinyl(col = recVinyl) {
-  recVinyl = col || null;
-  const want = recVinyl || theme.vinyl;
-  if (want === vinylCol) return false;
-  let g = GROOVES.get(want);
+function groovesFor(col) {
+  let g = GROOVES.get(col);
   if (!g) {
     if (GROOVES.size >= 16) {       // the design panel's colour picker can ask for many: keep the cache small
-      for (const [k, old] of GROOVES) { if (k !== vinylCol) { old.map.dispose(); old.bump.dispose(); GROOVES.delete(k); break; } }
+      for (const [k, old] of GROOVES) { if (k !== vinylCol && k !== handCol) { old.map.dispose(); old.bump.dispose(); GROOVES.delete(k); break; } }
     }
-    g = grooveTextures(want);
-    GROOVES.set(want, g);
+    g = grooveTextures(col);
+    GROOVES.set(col, g);
   }
-  vinylCol = want;
-  mVinyl.map = g.map;
-  mVinyl.bumpMap = g.bump;
-  mVinyl.needsUpdate = true;
-  mVinylSide.color.set(want).multiplyScalar(0.8);
-  paintVinyl();
-  return true;
+  return g;
 }
-function paintVinyl() {
-  const clear = !!theme.translucent;
-  for (const m of [mVinyl, mVinylSide]) {
+// Translucent vinyl: you see a little of what is under it, and it carries its own colour when lit.
+function dressVinyl(face, side, col) {
+  const clear = !!theme.translucent, g = groovesFor(col);
+  face.map = g.map;
+  face.bumpMap = g.bump;
+  side.color.set(col).multiplyScalar(0.8);
+  for (const m of [face, side]) {
     m.transparent = clear;
-    m.opacity = clear ? (m === mVinyl ? 0.74 : 0.62) : 1;
+    m.opacity = clear ? (m === face ? 0.74 : 0.62) : 1;
     m.needsUpdate = true;
   }
-  mVinyl.emissive.set(clear ? vinylCol : '#000000');
-  mVinyl.emissiveMap = clear ? mVinyl.map : null;
-  mVinyl.roughness = clear ? 0.16 : 0.28;
-  mVinyl.metalness = clear ? 0 : 0.1;
-  mVinylSide.emissive.set(clear ? vinylCol : '#000000');
-  mVinylSide.emissiveIntensity = clear ? 0.5 : 0;
+  face.emissive.set(clear ? col : '#000000');
+  face.emissiveMap = clear ? face.map : null;
+  face.roughness = clear ? 0.16 : 0.28;
+  face.metalness = clear ? 0 : 0.1;
+  side.emissive.set(clear ? col : '#000000');
+  side.emissiveIntensity = clear ? 0.5 : 0;
+}
+function setVinyl(col = recVinyl) {
+  recVinyl = col || null;
+  vinylCol = recVinyl || theme.vinyl;
+  dressVinyl(mVinyl, mVinylSide, vinylCol);
   // the needle placement ring has to stand off the record: orange on black vinyl, pale on coloured, dark on very light
   const c = _deckCol.set(vinylCol), lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
   landing.material.color.set(lum < 0.03 ? 0xff7a3c : lum > 0.3 ? 0x1b1b1d : 0xfff3df);
+}
+function setHandVinyl(col = handVinyl) {
+  handVinyl = col || null;
+  handCol = handVinyl || theme.vinyl;
+  dressVinyl(mHandVinyl, mHandSide, handCol);
 }
 const WALLS = { plaster: mWall.map }, SHELVES = { stock: mWood.map };
 function applyTheme(t) {
@@ -435,7 +442,8 @@ function applyTheme(t) {
     mConsole.metalness = c.metalness;
     mConsole.needsUpdate = true;
   }
-  if (!setVinyl()) paintVinyl();
+  setVinyl();
+  setHandVinyl();
   // back wall and shelves (shelf room)
   theme.wall = theme.wall === 'concrete' ? 'concrete' : 'plaster';
   theme.shelf = ['walnut', 'oak'].includes(theme.shelf) ? theme.shelf : 'stock';
@@ -585,7 +593,7 @@ landing.renderOrder = 6;        // after the record, so translucent vinyl cannot
 landing.position.set(SPINDLE.x, REC_TOP + 0.004, SPINDLE.z);
 scene.add(landing);
 // a second disc that only ever peeks from the open edge of a sleeve held in the hand
-const handDisc = mesh(new THREE.CylinderGeometry(R, R, 0.02, 64), [mVinylSide, mVinyl, mVinyl]);
+const handDisc = mesh(new THREE.CylinderGeometry(R, R, 0.02, 64), [mHandSide, mHandVinyl, mHandVinyl]);
 handDisc.visible = false;
 scene.add(handDisc);
 const Q_FLAT = new THREE.Quaternion();
@@ -595,6 +603,10 @@ const Q_X90 = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2);
 const fx = new Fx();
 const mock = new MockEngine(fx);
 const fileEngine = new FileEngine(fx);
+// Safari and iPhone browsers only start sound from inside a tap, click or key press: give the players every one.
+for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'touchend', 'click', 'keydown']) {
+  window.addEventListener(ev, () => fileEngine.gesture(), { capture: true, passive: true });
+}
 let showcase = null;          // the artist showcase settings, when this page is one
 let spEngine = null;
 let engine = mock;
@@ -926,6 +938,7 @@ function loadCollection(list, newMode, newEngine, name) {
   boardName.userData.setText(collectionName.toUpperCase());
   records = list;
   setVinyl(null);
+  setHandVinyl(null);
   sleeves = list.map(makeSleeve);
   layoutShelf();
   scroll = scrollTarget = scrollLimits()[0];
@@ -1068,6 +1081,7 @@ function inspect(i) {
   flipAngle = 0;
   flipped = false;
   const s = sleeves[i];
+  setHandVinyl(s.rec.vinyl);
   s.hov = 0;
   setHover(-1, 'none');
   ensureBack(s);
@@ -1558,7 +1572,7 @@ function step(dt) {
   landing.visible = landing.material.opacity > 0.01;
   if (aiming) landing.scale.setScalar(radiusAt(clamp(armPhi, PHI_OUT, PHI_IN)));
   sheen.material.opacity = (0.5 + 0.1 * Math.sin(platterAngle * 2)) * (1 + 0.7 * le);
-  mVinyl.emissiveIntensity = theme.translucent ? 0.05 * (1 - 0.55 * le) : 0;
+  mVinyl.emissiveIntensity = mHandVinyl.emissiveIntensity = theme.translucent ? 0.05 * (1 - 0.55 * le) : 0;
   sheen.rotation.z = Math.sin(platterAngle) * 0.02 * speed;
 
   // camera
@@ -1650,6 +1664,9 @@ function updateHud() {
   } else if (!engine.ready) {
     stepNo = 4;
     hint = engine.name === 'spotify' ? 'Waiting for the Spotify player…' : engine.error ? 'This record would not load' : 'Pressing the record…';
+  } else if (engine === fileEngine && fileEngine.blocked) {
+    stepNo = 4;
+    hint = 'Your browser is holding the sound back. Tap or click anywhere to start the music.';
   } else {
     stepNo = 4;
     hint = playing ? '' : 'Coming up to speed…';
@@ -1934,7 +1951,7 @@ window.__deck = {
     mode, count: sleeves.length, out, recState, busy, motorOn, speed: +speed.toFixed(3), armState, armPhi: +armPhi.toFixed(4),
     needleDown, pos: +engine.pos.toFixed(3), dur: +engine.dur.toFixed(3), ended: engine.ended, ready: engine.ready,
     focus: +focus.toFixed(3), scroll: +scroll.toFixed(3), tweens: tweens.length, PHI_OUT, PHI_IN, portrait: L.portrait, rows: L.rows,
-    audio: fx.ctx ? fx.ctx.state : 'none', source: !!(engine.src), engineError: engine.error, errors: pageErrors.slice(),
+    audio: fx.ctx ? fx.ctx.state : 'none', source: !!(engine.src), engineError: engine.error, blocked: !!fileEngine.blocked, unlocked: fileEngine.unlocked, errors: pageErrors.slice(),
     crate: local && mode === 'local' ? { title: local.title, count: local.count, saved: !!local.saved } : null, stash: stash ? stash.title : null, side: mode === 'local' ? 'local' : side, guest: guestList ? guestList.length : 0,
     listen: +listenAmt.toFixed(3),
     levels: { l: +booth.env.l.toFixed(3), r: +booth.env.r.toFixed(3), bass: +booth.env.bass.toFixed(3), real: lvOut.real }, tapped: fileEngine.tapped,
@@ -1944,7 +1961,7 @@ window.__deck = {
   }),
   manual: (on) => { manual = on; },
   theme: (t) => { applyTheme(t); return { ...theme }; },
-  vinylNow: () => ({ col: vinylCol, rec: recVinyl, ring: '#' + landing.material.color.getHexString(), cached: GROOVES.size }),
+  vinylNow: () => ({ col: vinylCol, rec: recVinyl, hand: handCol, handShown: handDisc.visible, handMap: mHandVinyl.map === GROOVES.get(handCol).map, ring: '#' + landing.material.color.getHexString(), cached: GROOVES.size }),
   look: () => ({ wall: mWall.map.uuid, wall0: WALLS.plaster.uuid, shelf: mWood.map.uuid, shelf0: SHELVES.stock.uuid, counter: mConsole.map.uuid, wallOnScene: wall.material === mWall, ledges: ledges.every((l) => l.material === mWood) }),
   el: () => fileEngine.el,
   advance: (sec, dt = 1 / 60) => { const n = Math.round(sec / dt); for (let i = 0; i < n; i++) step(dt); render(); },

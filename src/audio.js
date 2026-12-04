@@ -394,29 +394,106 @@ export class MockEngine {
 
 
 // Plays an artist's own audio file. Same contract as MockEngine; the platter speed bends the pitch.
+// iPhone and iPad: sound from an <audio> element stays on the element. Routing it through the audio graph there
+// has a history of coming out silent, and the speakers can follow a simulated pulse instead.
+const IOS = typeof navigator !== 'undefined' && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+let silentSrc = null;
+function silence() {      // a twentieth of a second of nothing, for starting a player inside a tap
+  if (silentSrc) return silentSrc;
+  const n = 400, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf), w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true); v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  silentSrc = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+  return silentSrc;
+}
+
+// Plays the artist's own audio files. Safari and every iPhone browser only let a page start sound from inside a
+// click, tap or key press, and remember that per player. So there are two long-lived players (one for files from
+// this site, which can also feed the meters, one for files from elsewhere), each started once on silence inside
+// the visitor's first gesture. After that the needle can start them on its own. If a browser still refuses, the
+// engine reports `blocked` and the next gesture starts the music directly.
 export class FileEngine {
   constructor(fx = null) {
     this.fx = fx;
     this.name = 'file';
     this.el = null;
+    this.pool = {};
     this.rec = null;
     this.pos = 0;
     this.dur = 0;
     this.ended = false;
     this.error = null;
+    this.blocked = false;
     this._ready = false;
+    this._audible = false;
+    this._starting = false;
   }
 
   get ready() { return this._ready; }
   get tapped() { return !!(this.el && this.el._tap); }
+  get unlocked() { return !!(this.el ? this.el._blessed : (this.pool.same && this.pool.same._blessed)); }
 
-  // Route the file through the audio graph so the meters and cones can follow it. Same-origin files only:
-  // a cross-origin file would come through silent. Left alone until the graph is running, so sound never depends on it.
+  _player(kind) {
+    if (this.pool[kind]) return this.pool[kind];
+    const el = new Audio();
+    el.preload = 'auto';
+    el.playsInline = true;
+    el.setAttribute('playsinline', '');
+    for (const k of ['preservesPitch', 'mozPreservesPitch', 'webkitPreservesPitch']) if (k in el) el[k] = false;
+    el._tap = kind === 'same' && !IOS ? undefined : null;     // undefined: may still be routed through the graph
+    el._real = false;        // holds a record's file, not the silence used to start it
+    el._blessed = false;     // has been started from inside a user gesture
+    el._blessing = false;
+    const mine = () => this.el === el && el._real;
+    el.addEventListener('loadedmetadata', () => {
+      if (!mine()) return;
+      this._length();
+      this._ready = true;      // iPhones do not buffer ahead of the first play, so "can play" may never come
+    });
+    el.addEventListener('durationchange', () => { if (mine()) this._length(); });
+    el.addEventListener('canplay', () => { if (mine()) { this._length(); this._ready = true; } });
+    el.addEventListener('error', () => { if (mine()) this.error = 'Could not load ' + (this.rec ? this.rec.audio : 'the file'); });
+    this.pool[kind] = el;
+    return el;
+  }
+
+  // The file's real length. Some browsers report 0 or nothing at first and the real figure a moment later.
+  _length() {
+    const d = this.el ? this.el.duration : NaN;
+    if (!isFinite(d) || d <= 0 || (this.known > 0 && d < this.known * 0.9)) return;    // a part-loaded file can report a fraction of its length
+    if (Math.abs(d - this.dur) > 0.01) { this.dur = d; if (this.rec) this.rec.dur = d; }
+  }
+
+  // Call from inside a click, tap or key press.
+  gesture() {
+    if (this.blocked && this.el && this._audible) {          // the browser refused earlier: start the music here
+      const el = this.el;
+      el.muted = false;
+      el.play().then(() => { el._blessed = true; this.blocked = false; this.error = null; }).catch(() => {});
+      return;
+    }
+    for (const kind of ['same', 'plain']) {
+      const el = this._player(kind);
+      if (el._blessed || el._blessing || !el.paused) continue;
+      if (el._real) el.muted = true;                         // a record is loaded: start it unheard, stop at once
+      else el.src = silence();
+      el._blessing = true;
+      let p;
+      try { p = el.play(); } catch (e) { p = Promise.reject(e); }
+      Promise.resolve(p).then(() => { el._blessed = true; }).catch(() => {}).then(() => {
+        el._blessing = false;
+        if (!(this.el === el && this._audible)) el.pause();
+        el.muted = false;
+      });
+    }
+  }
+
+  // Route the file through the audio graph so the meters and cones can follow it. Left alone until the graph
+  // is running, so sound never depends on it.
   _tap() {
     const el = this.el, fx = this.fx;
     if (!el || el._tap !== undefined || !fx || !fx.ctx || fx.ctx.state !== 'running' || !fx.meterIn) return;
     try {
-      if (new URL(el.src, location.href).origin !== location.origin) { el._tap = null; return; }
       const src = fx.ctx.createMediaElementSource(el);
       src.connect(fx.ctx.destination);
       src.connect(fx.meterIn);
@@ -426,20 +503,22 @@ export class FileEngine {
 
   prepare(rec) {
     this.halt();
-    if (this.el) { if (this.el._tap) { try { this.el._tap.disconnect(); } catch (e) { /* already gone */ } } this.el.removeAttribute('src'); this.el.load(); }
-    const el = new Audio();
-    el.preload = 'auto';
-    for (const k of ['preservesPitch', 'mozPreservesPitch', 'webkitPreservesPitch']) if (k in el) el[k] = false;
+    let same = false;
+    try { same = new URL(rec.audio, location.href).origin === location.origin; } catch (e) { /* treat as elsewhere */ }
+    const el = this._player(same ? 'same' : 'plain');
     this.el = el;
     this.rec = rec;
     this.pos = 0;
-    this.dur = rec.dur || 0;
+    this.dur = this.known = rec.dur || 0;      // the length the settings gave, or an earlier measurement
     this.ended = false;
     this.error = null;
+    this.blocked = false;
     this._ready = false;
-    el.addEventListener('loadedmetadata', () => { if (this.el === el && isFinite(el.duration)) { this.dur = el.duration; rec.dur = el.duration; } });
-    el.addEventListener('canplay', () => { if (this.el === el) this._ready = true; });
-    el.addEventListener('error', () => { if (this.el === el) this.error = 'Could not load ' + rec.audio; });
+    this._audible = false;
+    this._starting = false;
+    this._seek = null;
+    el._real = true;
+    el.muted = false;
     el.src = rec.audio;
     el.load();
   }
@@ -447,23 +526,55 @@ export class FileEngine {
   setPos(sec) {
     this.pos = Math.max(0, Math.min(sec, this.dur || sec));
     this.ended = false;
+    // A player that has not loaded far enough drops or clamps a seek (iPhones do before the first play).
+    // Remember where the needle went, and keep asking in update() until the player is really there.
+    this._seek = this.pos;
+    this._seekWait = 0.3;
+    this._seekLeft = 6;
     if (this.el) { try { this.el.currentTime = this.pos; } catch (e) { /* not seekable yet */ } }
+  }
+
+  _settle(dt) {
+    const el = this.el;
+    if (this._seek == null) return false;
+    if (Math.abs(el.currentTime - this._seek) < 1.5 || (this._seekLeft -= dt) <= 0) { this._seek = null; return false; }
+    if ((this._seekWait -= dt) <= 0 && el.readyState >= 1) {
+      this._seekWait = 0.3;
+      try { el.currentTime = this._seek; } catch (e) { /* still not seekable */ }
+    }
+    return true;
   }
 
   update(dt, needleDown, speed) {
     const el = this.el;
     if (!el) return;
+    if (el._real) this._length();
     const audible = needleDown && speed > 0.07 && this._ready && !this.ended;
+    this._audible = audible;
     if (audible) {
       const rate = Math.max(0.0625, Math.min(4, speed));
       if (Math.abs(el.playbackRate - rate) > 0.01) el.playbackRate = rate;
       el.volume = Math.min(1, speed * 1.2) * 0.9;
       this._tap();
-      if (el.paused) el.play().catch((e) => { this.error = 'The browser blocked audio: ' + e.message; });
-      this.pos = el.currentTime;
-      if (el.ended || (this.dur > 0 && this.pos >= this.dur - 0.05)) { this.ended = true; el.pause(); }
-    } else if (!el.paused) el.pause();
+      if (el._tap && this.fx.ctx.state !== 'running') this.fx.ctx.resume().catch(() => {});   // a tapped player is only heard through the graph
+      const settling = this._settle(dt);           // not yet where the needle is: stay quiet rather than play the wrong part
+      if (!el._blessing && el.muted !== settling) el.muted = settling;
+      if (el.paused && !this._starting && !this.blocked) {
+        this._starting = true;
+        el.play().then(() => { el._blessed = true; }).catch((e) => {
+          if (e && e.name === 'NotAllowedError') this.blocked = true;
+          else if (!e || e.name !== 'AbortError') this.error = 'The browser could not play this file: ' + (e && e.message);
+        }).then(() => { this._starting = false; });
+      }
+      if (!settling) {
+        this.pos = el.currentTime;
+        if (el.ended || (this.dur > 0 && this.pos >= this.dur - 0.05)) { this.ended = true; el.pause(); }
+      }
+    } else {
+      this.blocked = false;      // the next needle drop gets a fresh try
+      if (!el.paused && !el._blessing) el.pause();
+    }
   }
 
-  halt() { if (this.el && !this.el.paused) this.el.pause(); }
+  halt() { if (this.el && !this.el.paused && !this.el._blessing) this.el.pause(); this._audible = false; }
 }

@@ -32,6 +32,14 @@ try:
         covers = [t['cover'].split('/')[-1] for t in G['tracks']]
         check('all ten covers fetched from the showcase folder', all(any(u.endswith('/showcase/media/gratis/' + c) for u in got) for c in covers) and not bad, str(bad))
         page.evaluate('window.__deck.manual(true)')
+        # held up off the shelf, before it ever reaches the stand, the record already shows its own colour
+        held = []
+        for i in (0, 4, 8):
+            page.evaluate(f'window.__deck.inspect({i}); window.__deck.advance(2.5)'); held.append(page.evaluate('window.__deck.vinylNow()')); page.evaluate('window.__deck.putBack(); window.__deck.advance(2)')
+        check('a record held in the hand shows its cover colour', [h['hand'] for h in held] == [G['tracks'][i]['vinyl'] for i in (0, 4, 8)] and all(h['handShown'] and h['handMap'] for h in held), str(held))
+        page.evaluate('window.__deck.pick(4); window.__deck.advance(7); window.__deck.place(); window.__deck.advance(2); window.__deck.inspect(0); window.__deck.advance(2.5)'); both = page.evaluate('window.__deck.vinylNow()')
+        check('one record on the platter and another in the hand keep their own colours', both['col'] == COVER['dub'] and both['hand'] == COVER['techno'] and both['handShown'], str(both))
+        page.evaluate('window.__deck.putBack(); window.__deck.advance(2)')
         for i, t in enumerate(G['tracks']):
             page.evaluate(f'window.__deck.pick({i}); window.__deck.advance(7); window.__deck.place(); window.__deck.advance(1.8)')
             page.wait_for_function('window.__deck.state().ready', timeout=20000)
@@ -51,7 +59,7 @@ try:
         page.evaluate('window.__deck.putAway && window.__deck.putAway(); window.__deck.advance(6); window.__deck.manual(false)')
         page.click('#crateA'); page.wait_for_function('window.__deck.state().count === 7', timeout=20000); page.wait_for_timeout(800); s = st(page)
         page.evaluate('window.__deck.manual(true); window.__deck.pick(0); window.__deck.advance(7)'); vn = page.evaluate('window.__deck.vinylNow()')
-        check('BOOMTROPICS records are back on the orange vinyl', vn['col'] == cfg['theme']['vinyl'] and vn['rec'] is None and vn['ring'] == '#fff3df', str(vn))
+        check('BOOMTROPICS records are back on the orange vinyl', vn['col'] == cfg['theme']['vinyl'] and vn['rec'] is None and vn['hand'] == cfg['theme']['vinyl'] and vn['ring'] == '#fff3df', str(vn))
         page.evaluate('window.__deck.putAway && window.__deck.putAway(); window.__deck.advance(6); window.__deck.manual(false)')
         check('back to BOOMTROPICS with its own room and title', s['side'] == 'home' and s['theme'] == base and page.inner_text('#brandTitle') == 'BOOMTROPICS' and page.title() == 'BOOMTROPICS' and s['board'] == 'BOOMTROPICS', str(s['theme']))
         page.click('#crateB'); page.wait_for_function('window.__deck.state().count === 10', timeout=20000); page.wait_for_timeout(600)
