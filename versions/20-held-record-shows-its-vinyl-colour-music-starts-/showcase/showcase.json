@@ -1,0 +1,170 @@
+{
+  "title": "BOOMTROPICS",
+  "subtitle": "Records you play by hand",
+  "spotifyBarUrl": "https://jza917.github.io/needle-drop/",
+  "theme": {
+    "deck": "#a4a79d",
+    "vinyl": "#a04000",
+    "translucent": true,
+    "counter": "blackmarble",
+    "mat": "#2f3033",
+    "room": "shelf",
+    "speakers": true
+  },
+  "guest": {
+    "title": "mobygratis",
+    "subtitle": "Ten instrumentals, two from each of five genres",
+    "theme": {
+      "counter": "blackgranite",
+      "wall": "concrete",
+      "shelf": "walnut"
+    },
+    "tracks": [
+      {
+        "title": "friday heretic",
+        "artist": "mobygratis",
+        "album": "techno",
+        "audio": "../../../showcase/media/gratis/friday-heretic.mp3",
+        "cover": "../../../showcase/media/gratis/friday-heretic.png",
+        "length": 339,
+        "vinyl": "#2140e8"
+      },
+      {
+        "title": "obviously",
+        "artist": "mobygratis",
+        "album": "techno",
+        "audio": "../../../showcase/media/gratis/obviously.mp3",
+        "cover": "../../../showcase/media/gratis/obviously.png",
+        "length": 188,
+        "vinyl": "#2140e8"
+      },
+      {
+        "title": "drive home now",
+        "artist": "mobygratis",
+        "album": "rock",
+        "audio": "../../../showcase/media/gratis/drive-home-now.mp3",
+        "cover": "../../../showcase/media/gratis/drive-home-now.png",
+        "length": 174,
+        "vinyl": "#d6301f"
+      },
+      {
+        "title": "char an g",
+        "artist": "mobygratis",
+        "album": "rock",
+        "audio": "../../../showcase/media/gratis/char-an-g.mp3",
+        "cover": "../../../showcase/media/gratis/char-an-g.png",
+        "length": 91,
+        "vinyl": "#d6301f"
+      },
+      {
+        "title": "all simple things",
+        "artist": "mobygratis",
+        "album": "dub",
+        "audio": "../../../showcase/media/gratis/all-simple-things.mp3",
+        "cover": "../../../showcase/media/gratis/all-simple-things.png",
+        "length": 224,
+        "vinyl": "#e6b319"
+      },
+      {
+        "title": "bears",
+        "artist": "mobygratis",
+        "album": "dub",
+        "audio": "../../../showcase/media/gratis/bears.mp3",
+        "cover": "../../../showcase/media/gratis/bears.png",
+        "length": 192,
+        "vinyl": "#e6b319"
+      },
+      {
+        "title": "buster",
+        "artist": "mobygratis",
+        "album": "lofi",
+        "audio": "../../../showcase/media/gratis/buster.mp3",
+        "cover": "../../../showcase/media/gratis/buster.png",
+        "length": 233,
+        "vinyl": "#b7a5dc"
+      },
+      {
+        "title": "justices inst",
+        "artist": "mobygratis",
+        "album": "lofi",
+        "audio": "../../../showcase/media/gratis/justices-inst.mp3",
+        "cover": "../../../showcase/media/gratis/justices-inst.png",
+        "length": 205,
+        "vinyl": "#b7a5dc"
+      },
+      {
+        "title": "long nights audio",
+        "artist": "mobygratis",
+        "album": "breakbeat",
+        "audio": "../../../showcase/media/gratis/long-nights-audio.mp3",
+        "cover": "../../../showcase/media/gratis/long-nights-audio.png",
+        "length": 262,
+        "vinyl": "#109c96"
+      },
+      {
+        "title": "all cold",
+        "artist": "mobygratis",
+        "album": "breakbeat",
+        "audio": "../../../showcase/media/gratis/all-cold.mp3",
+        "cover": "../../../showcase/media/gratis/all-cold.png",
+        "length": 395,
+        "vinyl": "#109c96"
+      }
+    ]
+  },
+  "tracks": [
+    {
+      "title": "BOOMbahton",
+      "artist": "BOOMTROPICS",
+      "audio": "../../../showcase/media/boombahton.mp3",
+      "cover": "../../../showcase/media/boombahton.png",
+      "length": 2792
+    },
+    {
+      "title": "Closer To Jamrock",
+      "artist": "Clairo",
+      "album": "BOOMTROPICS Dose",
+      "audio": "../../../showcase/media/closer-to-jamrock.mp3",
+      "cover": "../../../showcase/media/closer-to-jamrock.png",
+      "length": 202
+    },
+    {
+      "title": "DynamiteNBass",
+      "artist": "BOOMTROPICS",
+      "audio": "../../../showcase/media/dynamite-n-bass.mp3",
+      "cover": "../../../showcase/media/dynamite-n-bass.jpg",
+      "length": 2048
+    },
+    {
+      "title": "One Nissan Altima",
+      "artist": "Doechii",
+      "album": "BOOMTROPICS Dose",
+      "audio": "../../../showcase/media/one-nissan-altima.mp3",
+      "cover": "../../../showcase/media/one-nissan-altima.png",
+      "length": 142
+    },
+    {
+      "title": "Tech Support",
+      "artist": "BOOMTROPICS",
+      "audio": "../../../showcase/media/tech-support.mp3",
+      "cover": "../../../showcase/media/tech-support.jpg",
+      "length": 2345
+    },
+    {
+      "title": "Tried by Big Dawgs",
+      "artist": "Hanumankind",
+      "album": "BOOMTROPICS Dose",
+      "audio": "../../../showcase/media/tried-by-big-dawgs.mp3",
+      "cover": "../../../showcase/media/tried-by-big-dawgs.png",
+      "length": 171
+    },
+    {
+      "title": "What Happened To That Boom Boom",
+      "artist": "Die Antwoord",
+      "album": "BOOMTROPICS Dose",
+      "audio": "../../../showcase/media/what-happened-to-that-boom-boom.mp3",
+      "cover": "../../../showcase/media/what-happened-to-that-boom-boom.png",
+      "length": 250
+    }
+  ]
+}
