@@ -1,4 +1,4 @@
-# The mobygratis crate as shipped: hosted beside BOOMTROPICS, switched with the toggle, no file picking.
+# The mobygratis crate as shipped: hosted beside BOOMTROPICS, switched with the toggle, no file picking, vinyl in each cover's colour.
 import sys; sys.path.insert(0, __file__.rsplit('/',1)[0])
 from common import *
 import rangeserver
@@ -7,6 +7,7 @@ def check(name, cond, extra=''):
     global ok
     print(('PASS ' if cond else 'FAIL ') + name, extra); ok = ok and bool(cond)
 cfg = json.load(open(os.path.join(ROOT, 'dist', 'showcase', 'showcase.json'))); G = cfg['guest']
+COVER = {'techno': '#2140e8', 'rock': '#d6301f', 'dub': '#e6b319', 'lofi': '#b7a5dc', 'breakbeat': '#109c96'}   # the cover backgrounds, from tools/make_gratis_crate.py
 srv = rangeserver.start(os.path.join(ROOT, 'dist'), PORT)
 try:
     with sync_playwright() as pw:
@@ -35,7 +36,8 @@ try:
             page.evaluate(f'window.__deck.pick({i}); window.__deck.advance(7); window.__deck.place(); window.__deck.advance(1.8)')
             page.wait_for_function('window.__deck.state().ready', timeout=20000)
             page.evaluate('window.__deck.advance(0.05)'); s = st(page)
-            good = s['engine'] == 'file' and s['title'] == t['title'] and s['recState'] == 'platter' and abs(s['dur'] - t['length']) < 1.5
+            vn = page.evaluate('window.__deck.vinylNow()'); lightv = t['album'] in ('dub', 'lofi')
+            good = s['engine'] == 'file' and s['title'] == t['title'] and s['recState'] == 'platter' and abs(s['dur'] - t['length']) < 1.5 and vn['col'] == t['vinyl'] == COVER[t['album']] and vn['ring'] == ('#1b1b1d' if lightv else '#fff3df')
             page.evaluate('window.__deck.setMotor(true); window.__deck.advance(1.6); window.__deck.dropAt(0.6); window.__deck.advance(1.5)')
             a = c = st(page)
             for _ in range(16):
@@ -48,6 +50,9 @@ try:
             page.evaluate('window.__deck.lift(); window.__deck.setMotor(false); window.__deck.advance(3)')
         page.evaluate('window.__deck.putAway && window.__deck.putAway(); window.__deck.advance(6); window.__deck.manual(false)')
         page.click('#crateA'); page.wait_for_function('window.__deck.state().count === 7', timeout=20000); page.wait_for_timeout(800); s = st(page)
+        page.evaluate('window.__deck.manual(true); window.__deck.pick(0); window.__deck.advance(7)'); vn = page.evaluate('window.__deck.vinylNow()')
+        check('BOOMTROPICS records are back on the orange vinyl', vn['col'] == cfg['theme']['vinyl'] and vn['rec'] is None and vn['ring'] == '#fff3df', str(vn))
+        page.evaluate('window.__deck.putAway && window.__deck.putAway(); window.__deck.advance(6); window.__deck.manual(false)')
         check('back to BOOMTROPICS with its own room and title', s['side'] == 'home' and s['theme'] == base and page.inner_text('#brandTitle') == 'BOOMTROPICS' and page.title() == 'BOOMTROPICS' and s['board'] == 'BOOMTROPICS', str(s['theme']))
         page.click('#crateB'); page.wait_for_function('window.__deck.state().count === 10', timeout=20000); page.wait_for_timeout(600)
         # a visitor can still drop files of their own on top; both hosted crates stay one click away

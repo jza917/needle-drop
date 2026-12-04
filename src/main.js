@@ -382,6 +382,29 @@ function paintDeck() {
   }
 }
 // Translucent vinyl: you see a little of what is under it, and it carries its own colour when lit.
+// What is pressed into the record now: the record's own colour when its settings give one, else the theme's.
+let vinylCol = '#070707', recVinyl = null;
+const GROOVES = new Map([[vinylCol, grooves]]);
+function setVinyl(col = recVinyl) {
+  recVinyl = col || null;
+  const want = recVinyl || theme.vinyl;
+  if (want === vinylCol) return false;
+  let g = GROOVES.get(want);
+  if (!g) {
+    if (GROOVES.size >= 16) {       // the design panel's colour picker can ask for many: keep the cache small
+      for (const [k, old] of GROOVES) { if (k !== vinylCol) { old.map.dispose(); old.bump.dispose(); GROOVES.delete(k); break; } }
+    }
+    g = grooveTextures(want);
+    GROOVES.set(want, g);
+  }
+  vinylCol = want;
+  mVinyl.map = g.map;
+  mVinyl.bumpMap = g.bump;
+  mVinyl.needsUpdate = true;
+  mVinylSide.color.set(want).multiplyScalar(0.8);
+  paintVinyl();
+  return true;
+}
 function paintVinyl() {
   const clear = !!theme.translucent;
   for (const m of [mVinyl, mVinylSide]) {
@@ -389,15 +412,15 @@ function paintVinyl() {
     m.opacity = clear ? (m === mVinyl ? 0.74 : 0.62) : 1;
     m.needsUpdate = true;
   }
-  mVinyl.emissive.set(clear ? theme.vinyl : '#000000');
+  mVinyl.emissive.set(clear ? vinylCol : '#000000');
   mVinyl.emissiveMap = clear ? mVinyl.map : null;
   mVinyl.roughness = clear ? 0.16 : 0.28;
   mVinyl.metalness = clear ? 0 : 0.1;
-  mVinylSide.emissive.set(clear ? theme.vinyl : '#000000');
+  mVinylSide.emissive.set(clear ? vinylCol : '#000000');
   mVinylSide.emissiveIntensity = clear ? 0.5 : 0;
   // the needle placement ring has to stand off the record: orange on black vinyl, pale on coloured, dark on very light
-  const c = _deckCol.set(theme.vinyl), lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
-  landing.material.color.set(lum < 0.03 ? 0xff7a3c : lum > 0.5 ? 0x1b1b1d : 0xfff3df);
+  const c = _deckCol.set(vinylCol), lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  landing.material.color.set(lum < 0.03 ? 0xff7a3c : lum > 0.3 ? 0x1b1b1d : 0xfff3df);
 }
 const WALLS = { plaster: mWall.map }, SHELVES = { stock: mWood.map };
 function applyTheme(t) {
@@ -412,16 +435,7 @@ function applyTheme(t) {
     mConsole.metalness = c.metalness;
     mConsole.needsUpdate = true;
   }
-  if (theme.vinyl !== before.vinyl || !applyTheme.done) {
-    const g = grooveTextures(theme.vinyl);
-    mVinyl.map.dispose();
-    mVinyl.bumpMap.dispose();
-    mVinyl.map = g.map;
-    mVinyl.bumpMap = g.bump;
-    mVinyl.needsUpdate = true;
-    mVinylSide.color.set(theme.vinyl).multiplyScalar(0.8);
-  }
-  paintVinyl();
+  if (!setVinyl()) paintVinyl();
   // back wall and shelves (shelf room)
   theme.wall = theme.wall === 'concrete' ? 'concrete' : 'plaster';
   theme.shelf = ['walnut', 'oak'].includes(theme.shelf) ? theme.shelf : 'stock';
@@ -567,6 +581,7 @@ record.add(sheen);
 const landing = new THREE.Mesh(new THREE.RingGeometry(0.988, 1, 96),
   new THREE.MeshBasicMaterial({ color: 0xff7a3c, transparent: true, opacity: 0, depthWrite: false }));
 landing.rotation.x = -Math.PI / 2;
+landing.renderOrder = 6;        // after the record, so translucent vinyl cannot wash the ring out
 landing.position.set(SPINDLE.x, REC_TOP + 0.004, SPINDLE.z);
 scene.add(landing);
 // a second disc that only ever peeks from the open edge of a sleeve held in the hand
@@ -910,6 +925,7 @@ function loadCollection(list, newMode, newEngine, name) {
   collectionName = name || (newMode === 'demo' ? 'Demo crate' : 'Spotify');
   boardName.userData.setText(collectionName.toUpperCase());
   records = list;
+  setVinyl(null);
   sleeves = list.map(makeSleeve);
   layoutShelf();
   scroll = scrollTarget = scrollLimits()[0];
@@ -1110,6 +1126,7 @@ function toStand(i = inHand) {
   out = i;
   s.mesh.castShadow = true;
   setLabel(s);
+  setVinyl(s.rec.vinyl);
   if (s.rec.audio) engine = fileEngine;          // the artist's own file
   else if (engine === fileEngine) engine = mock;  // a placeholder record with no file yet
   engine.prepare(s.rec);
@@ -1816,7 +1833,7 @@ async function loadShowcase(url) {
     const d = DEMO[i % DEMO.length];
     return {
       id: prefix + i, title: t.title || 'Untitled', artist: t.artist || by || '', album: t.album || '',
-      dur: t.length || (t.audio ? 0 : d.dur), audio: abs(t.audio), image: abs(t.cover),
+      dur: t.length || (t.audio ? 0 : d.dur), audio: abs(t.audio), image: abs(t.cover), vinyl: /^#[0-9a-f]{6}$/i.test(t.vinyl || '') ? t.vinyl.toLowerCase() : null,
       seed: hash(t.title || 'x' + i) % 100000, style: i % 7, palette: (i * 5 + 2) % 8, feel: d.feel, bpm: d.bpm, scale: d.scale,
     };
   });
@@ -1927,6 +1944,7 @@ window.__deck = {
   }),
   manual: (on) => { manual = on; },
   theme: (t) => { applyTheme(t); return { ...theme }; },
+  vinylNow: () => ({ col: vinylCol, rec: recVinyl, ring: '#' + landing.material.color.getHexString(), cached: GROOVES.size }),
   look: () => ({ wall: mWall.map.uuid, wall0: WALLS.plaster.uuid, shelf: mWood.map.uuid, shelf0: SHELVES.stock.uuid, counter: mConsole.map.uuid, wallOnScene: wall.material === mWall, ledges: ledges.every((l) => l.material === mWood) }),
   el: () => fileEngine.el,
   advance: (sec, dt = 1 / 60) => { const n = Math.round(sec / dt); for (let i = 0; i < n; i++) step(dt); render(); },
